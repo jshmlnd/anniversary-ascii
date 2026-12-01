@@ -170,7 +170,7 @@ function drawRoundedImage(
 }
 
 export default function ReelGallery({
-  images = PHOTOS,
+  images = PHOTOS.map((p) => p.src),
   rows = 5,
   rowHeight = 118,
   rowGap = 20,
@@ -316,7 +316,7 @@ export default function ReelGallery({
     updateViewport();
 
     let alive = true;
-    const urls = images.length > 0 ? images : PHOTOS;
+    const urls = images.length > 0 ? images : PHOTOS.map((p) => p.src);
     let remaining = urls.length;
     const collected: HTMLImageElement[] = [];
 

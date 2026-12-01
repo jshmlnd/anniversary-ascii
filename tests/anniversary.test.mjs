@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { GREETING, PINK_LILY_PALETTES, LILY_DEFS, PHOTOS } from "../src/data/greeting.ts";
+import { GREETING, PINK_LILY_PALETTES, LILY_DEFS, PHOTOS, NOTE_PARTS, NOTE_HIGHLIGHTS } from "../src/data/greeting.ts";
 import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout, computeReelStripPlan } from "../src/lib/bouquetMath.ts";
 
 test("GREETING contains exact personal copy for Steffi and Dodong", () => {
@@ -32,13 +32,19 @@ test("Bouquet 3D math helpers compute bounded curves and 17-sample petals", () =
   assert.equal(pt.at(8, 0).length, 3);
 });
 
-test("Local music.mp3 and 10 placeholder photos exist in public/", () => {
-  assert.ok(fs.existsSync("public/music.mp3"), "public/music.mp3 must exist");
-  assert.ok(fs.statSync("public/music.mp3").size > 100_000, "public/music.mp3 must not be empty");
+test("note splits into four screens without changing a character", () => {
+  assert.equal(NOTE_PARTS.length, 4);
+  assert.equal(NOTE_PARTS.join(" "), GREETING.note);
+  assert.equal(NOTE_PARTS[0], "Happy 1st anniversary baby!");
+  assert.equal(NOTE_HIGHLIGHTS.length, 4);
+  NOTE_HIGHLIGHTS.forEach((h, i) => assert.ok(NOTE_PARTS[i].includes(h), h));
+});
+
+test("music and every listed photo exist with exact filenames", () => {
+  assert.ok(fs.statSync("public/music.mp3").size > 100_000);
+  const files = fs.readdirSync("public/photos"); // exact case, unlike existsSync on Windows
   assert.equal(PHOTOS.length, 10);
-  for (const p of PHOTOS) {
-    assert.ok(fs.existsSync(`public${p}`), `Missing public${p}`);
-  }
+  for (const { src } of PHOTOS) assert.ok(files.includes(src.replace("/photos/", "")), src);
 });
 
 test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell grid", () => {

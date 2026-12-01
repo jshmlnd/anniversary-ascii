@@ -25,7 +25,14 @@ export const GREETING = {
   signature: "— Dodong",
   ctaGallery: "Our Memories →",
   ctaBack: "← Back to Bouquet",
+  coverLine: "issue one · tap to open",
+  closing: "Madam baby & Dodong",
+  again: "read it again",
 } as const;
+
+// one screen each; split at sentence ends so the note itself is never retyped
+export const NOTE_PARTS: string[] = GREETING.note.split(/(?<=[!.]) (?=I love|Like|Love)/);
+export const NOTE_HIGHLIGHTS: string[] = ["anniversary baby", "always choosing", "I will always choose you", "never get tired"];
 
 export const PINK_LILY_PALETTES: Record<PinkLilyKey, LilyPalette> = {
   stargazer: { c: ["#5c0632", "#d82b82", "#ff9ec8"], an: "#f4b840", fk: "#4a0424", rays: false },
@@ -62,16 +69,16 @@ export const STAY_BUDS: Array<[number, number, number, PinkLilyKey]> = [
   [ 104, -1036, 80, "budpink"],
 ];
 
-// Drop your own photos into public/photos/ and list their paths here (e.g. "/photos/our-pic-1.jpg")
-export const PHOTOS: string[] = [
-  "/photos/photo-1.svg",
-  "/photos/photo-2.svg",
-  "/photos/photo-3.svg",
-  "/photos/photo-4.svg",
-  "/photos/photo-5.svg",
-  "/photos/photo-6.svg",
-  "/photos/photo-7.svg",
-  "/photos/photo-8.svg",
-  "/photos/photo-9.svg",
-  "/photos/photo-10.svg",
+// Drop your own photos into public/photos/ and list them here; add caption: "..." for a line under one
+export const PHOTOS: { src: string; caption?: string }[] = [
+  { src: "/photos/photo-1.jpg" },
+  { src: "/photos/photo-2.jpg" },
+  { src: "/photos/photo-3.jpg" },
+  { src: "/photos/photo-4.png" },
+  { src: "/photos/photo-5.jpeg" },
+  { src: "/photos/photo-6.jpeg" },
+  { src: "/photos/photo-7.jpeg" },
+  { src: "/photos/photo-8.jpeg" },
+  { src: "/photos/photo-9.jpeg" },
+  { src: "/photos/photo-10.jpeg" },
 ];

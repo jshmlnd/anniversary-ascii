@@ -126,7 +126,7 @@ export default function App() {
         className={`stage-layer stage-gallery ${view === "gallery" ? "is-active" : "is-hidden"}`}
         aria-hidden={view !== "gallery"}
       >
-        <ReelGallery images={PHOTOS} paused={view !== "gallery"} />
+        <ReelGallery images={PHOTOS.map((p) => p.src)} paused={view !== "gallery"} />
 
         <header className="gallery-topbar">
           <button
