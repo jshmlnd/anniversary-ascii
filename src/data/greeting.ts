@@ -23,8 +23,6 @@ export const GREETING = {
   title: "Happy 1st Anniversary, Steffi",
   note: `Happy 1st anniversary baby! I love you so much, thank you for always choosing to stay. Like what the music says "At kahit madalas na tayong 'di magkasunduan, Ikaw pa rin ang uuwian", I will always choose you no matter the situation. Love na love ikaw lagi ni dodong, I love you, I will never get tired of telling you how much I love you.`,
   signature: "— Dodong",
-  ctaGallery: "Our Memories →",
-  ctaBack: "← Back to Bouquet",
   coverLine: "issue one · tap to open",
   closing: "Madam baby & Dodong",
   again: "read it again",

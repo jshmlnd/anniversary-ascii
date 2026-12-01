@@ -1,10 +1,9 @@
 :root {
   --bg: #0b0710;
-  --ink: #fdf2f8;
-  --ink-soft: #f5d0e6;
-  --pink-glow: rgba(244, 114, 182, 0.42);
-  --chip-bg: rgba(24, 10, 22, 0.68);
-  --chip-border: rgba(249, 168, 212, 0.34);
+  --ink: #fbeaf1;
+  --pink: #ff5c9d;
+  --display: "Pearlington", cursive;
+  --text: Georgia, "Times New Roman", serif;
   color-scheme: dark;
 }
 
@@ -39,290 +38,246 @@ body,
   padding: 0;
   background: var(--bg);
   color: var(--ink);
+  font-family: var(--text);
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.pearlington-font {
-  font-family: "Pearlington", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 400;
-  font-style: normal;
+h1,
+h2,
+p,
+figure {
+  margin: 0;
 }
 
-.xmind-font {
-  font-family: "Xmind", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.anniversary-app {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background: var(--bg);
-}
-
-.stage-layer {
+.anniversary-app,
+.sky,
+.story {
   position: fixed;
   inset: 0;
+}
+
+.story {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.screen {
+  position: relative;
   width: 100%;
   height: 100%;
-  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
-.stage-layer.is-active {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.stage-layer.is-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+button:focus-visible,
+.ascii-bouquet-canvas:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: -4px;
 }
 
-.sky {
-  position: fixed;
-  inset: 0;
+/* the story is the whole page: a frame around it says nothing */
+.story:focus {
+  outline: none;
+}
+
+/* Cover */
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 4vh) 16px calc(env(safe-area-inset-bottom, 0px) + 4vh);
+}
+
+.stars {
+  position: relative;
+  width: min(80vw, 56vh);
+  height: min(22vmin, 18vh);
+  flex: none;
+}
+
+.star {
+  position: absolute;
+  transform: translate(-50%, 50%);
+  font-size: clamp(14px, 4vmin, 28px);
+  line-height: 1;
+  color: #ffc2dc;
+  animation: star-on 0.4s ease both;
+}
+
+.star:last-child {
+  font-size: clamp(26px, 7.5vmin, 52px);
+}
+
+@keyframes star-on {
+  from {
+    opacity: 0;
+  }
+}
+
+/* sideways, reading bottom to top */
+.cover-name {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--display);
+  font-size: min(52vw, 29vh);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.small-line {
+  font-size: 15px;
+}
+
+/* Bloom */
+.bloom-name {
+  position: absolute;
+  /* the topmost lily sits near max(20vh, 83vh - 105vw), from computeGridLayout; start just above so it grows over the name */
+  top: calc(env(safe-area-inset-top, 0px) + max(20vh, 83vh - 105vw) - min(21vw, 14vh));
+  width: 100%;
+  font-family: var(--display);
+  font-size: min(30vw, 20vh);
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .ascii-bouquet-canvas {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   cursor: pointer;
-  touch-action: none;
-  outline: none;
 }
 
-/* Opening Gate */
-.opening-gate {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  padding: 20px;
-  border: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(28, 8, 22, 0.55) 0%, rgba(0, 0, 0, 0.86) 100%);
-  color: var(--ink);
-  cursor: pointer;
-  transition: opacity 0.7s ease;
-}
-
-.opening-gate.leaving {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.gate-name {
-  font: normal 500 clamp(36px, 9vw, 58px) / 1.05 "Pearlington", sans-serif;
-  color: #fbcfe8;
-  text-shadow: 0 0 24px rgba(244, 114, 182, 0.55);
-}
-
-.gate-sub {
-  font: 500 11px / 1 ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: #f9a8d4;
-  opacity: 0.75;
-  animation: breathe 2.4s ease-in-out infinite;
-}
-
-@keyframes breathe {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-/* Greeting Card Overlay above Bouquet */
-.greeting-card {
-  position: fixed;
-  left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 2.6vh);
-  transform: translate(-50%, 10px);
-  z-index: 15;
-  width: min(92vw, 620px);
-  padding: 18px 22px;
-  border-radius: 22px;
-  background: radial-gradient(ellipse at 50% 40%, rgba(16, 4, 14, 0.76) 0%, rgba(8, 2, 8, 0.52) 100%);
-  border: 1px solid rgba(249, 168, 212, 0.18);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 1.5s ease, transform 1.5s ease;
-  text-shadow: 0 2px 14px #000, 0 0 5px #000;
-}
-
-.greeting-card.show {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.greeting-title {
-  margin: 0;
-  font: italic 600 clamp(24px, 5vw, 36px) / 1.1 "Cormorant Garamond", Georgia, serif;
-  color: #fbcfe8;
-  text-shadow: 0 0 18px var(--pink-glow), 0 2px 10px #000;
-}
-
-.greeting-note {
-  margin: 0;
-  max-width: 54ch;
-  font: 500 clamp(14.5px, 2.5vw, 18.5px) / 1.42 "Cormorant Garamond", Georgia, serif;
-  color: #fdf2f8;
+/* Note */
+.note {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: auto;
+  min-height: 100%;
+  padding: 48px max(24px, calc((100% - 22em) / 2)) 72px;
+  font-size: clamp(20px, 7.4vmin, 44px);
+  line-height: 1.35;
   text-wrap: pretty;
 }
 
-.greeting-from {
-  font: 500 11px / 1 ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: #f9a8d4;
-  opacity: 0.85;
+.note em {
+  font-style: normal;
+  color: var(--pink);
 }
 
-/* Buttons */
-.pill-btn {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--chip-border);
-  background: var(--chip-bg);
-  color: var(--ink);
-  font: 500 11.5px / 1 ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(236, 72, 153, 0.2);
-  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+.note .signature {
+  margin-top: 0.6em;
+  font-family: var(--display);
+  font-size: 1.5em;
 }
 
-.pill-btn:hover,
-.pill-btn:focus-visible {
-  transform: translateY(-1px);
-  border-color: rgba(244, 114, 182, 0.72);
-  background: rgba(48, 14, 38, 0.82);
-  outline: none;
-}
-
-.cta-memories {
-  margin-top: 4px;
-}
-
-/* Reel Gallery Stage */
-.reel-gallery {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-  outline: none;
-  cursor: grab;
-}
-
-.reel-gallery:active {
-  cursor: grabbing;
-}
-
-.reel-gallery-canvas {
+/* Photos */
+.photo img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
 }
 
-.gallery-topbar {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 18px);
-  left: calc(env(safe-area-inset-left, 0px) + 18px);
-  right: calc(env(safe-area-inset-right, 0px) + 18px);
-  z-index: 20;
+@media (orientation: portrait) {
+  .photo img[data-orient="portrait"] {
+    object-fit: cover;
+  }
+}
+
+@media (orientation: landscape) {
+  .photo img[data-orient="landscape"] {
+    object-fit: cover;
+  }
+}
+
+.photo figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 48px 72px calc(env(safe-area-inset-bottom, 0px) + 16px) 20px;
+  background: linear-gradient(transparent, rgba(11, 7, 16, 0.8));
+  font-family: var(--display);
+  font-size: clamp(28px, 10vmin, 56px);
+  line-height: 1.3;
+}
+
+/* Closing */
+.closing {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  pointer-events: none;
-}
-
-.gallery-caption {
-  font: italic 600 clamp(18px, 3.6vw, 26px) / 1.1 "Cormorant Garamond", Georgia, serif;
-  color: #fbcfe8;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-}
-
-.gallery-hint {
-  position: fixed;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-  transform: translateX(-50%);
-  z-index: 20;
-  font: 500 11px / 1 ui-monospace, Menlo, Consolas, monospace;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(251, 207, 232, 0.7);
-  text-shadow: 0 2px 8px #000;
-  pointer-events: none;
+  justify-content: center;
+  gap: 32px;
+  padding: 24px;
   text-align: center;
 }
 
-/* Sound Control */
+.closing h2 {
+  font-family: var(--display);
+  font-size: clamp(40px, 13vmin, 96px);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.again {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 17px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Sound */
 .sound-btn {
   position: fixed;
-  right: calc(env(safe-area-inset-right, 0px) + 16px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
-  z-index: 25;
-  padding: 7px 12px;
-  letter-spacing: 0.08em;
-  opacity: 0.82;
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: rgba(11, 7, 16, 0.7);
+  font-size: 14px;
 }
 
 .sound-btn svg {
-  width: 15px;
-  height: 15px;
-  display: block;
+  width: 18px;
+  height: 18px;
 }
 
-@media (max-width: 640px) {
-  .greeting-card {
-    top: calc(env(safe-area-inset-top, 0px) + 1.5vh);
-    padding: 14px 16px;
-    gap: 8px;
-  }
-  .gallery-topbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .gallery-hint {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
-    font-size: 10px;
+@media (prefers-reduced-motion: no-preference) {
+  .story {
+    scroll-behavior: smooth;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gate-sub {
+  .star {
     animation: none;
   }
 }

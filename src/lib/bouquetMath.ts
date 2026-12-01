@@ -184,31 +184,3 @@ export function computeGridLayout(width: number, height: number, dpr: number, qu
   const rows = Math.max(1, Math.ceil(H / ch));
   return { W, H, cw, ch, cols, rows, S, ox, oy, bottom };
 }
-
-export function computeReelStripPlan(
-  aspects: number[],
-  rowHeight: number,
-  targetSpan: number,
-  itemGap: number,
-  minAspect = 0.6,
-  maxAspect = 2.0
-): { items: Array<{ index: number; width: number }>; totalSpan: number } {
-  if (!aspects.length) return { items: [], totalSpan: 0 };
-  const safeHeight = Math.max(24, rowHeight);
-  const hi = Math.max(0.2, maxAspect);
-  const lo = clamp(minAspect, 0.2, hi);
-  const items: Array<{ index: number; width: number }> = [];
-  let totalSpan = 0;
-  let count = 0;
-  while ((totalSpan < targetSpan || items.length < 3) && count < 64) {
-    const index = count % aspects.length;
-    const rawAspect = aspects[index] || 1.4;
-    const width = Math.round(safeHeight * clamp(rawAspect, lo, hi));
-    items.push({ index, width });
-    totalSpan += width + itemGap;
-    count += 1;
-  }
-  return { items, totalSpan };
-}
-
-

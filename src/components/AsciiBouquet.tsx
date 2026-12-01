@@ -33,9 +33,8 @@ import {
 export { computeGridLayout };
 
 export interface AsciiBouquetProps {
-  started: boolean;
-  onBloomComplete?: () => void;
-  className?: string;
+  /** change it to play the bloom again the next time the bouquet is on screen */
+  run: number;
 }
 
 export const GROW_END = 3.3;
@@ -170,13 +169,9 @@ function createWorldModel() {
   return { lilies, stayBuds, baseLeaves };
 }
 
-export default function AsciiBouquet({ started, onBloomComplete, className = "" }: AsciiBouquetProps) {
+export default function AsciiBouquet({ run }: AsciiBouquetProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const startedRef = useRef(started);
-  const bloomReportedRef = useRef(false);
-  const onBloomRef = useRef(onBloomComplete);
-  onBloomRef.current = onBloomComplete;
-  startedRef.current = started;
+  const replayRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -586,7 +581,7 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
       g.fillStyle = "#000";
       g.fillRect(0, 0, scene.width, scene.height);
 
-      if (!startedRef.current) return;
+      if (t <= 0) return;
 
       g.setTransform((SCN * S) / cw, 0, 0, (SCN * S) / ch, (SCN * ox) / cw, (SCN * oy) / ch);
 
@@ -787,8 +782,9 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
     out.resize();
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    let t0 = performance.now();
-    let wasStarted = startedRef.current;
+    let t0: number | null = null; // set when the bouquet is first mostly on screen
+    let inView = false;
+    let mostlyInView = false;
     let rafId = 0;
     let lastNow = 0,
       ema = 16,
@@ -809,41 +805,47 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
       lastNow = now;
     }
 
+    const wake = () => {
+      if (!rafId && inView) rafId = requestAnimationFrame(frame);
+    };
+
     function frame(now: number) {
-      if (startedRef.current && !wasStarted) {
-        wasStarted = true;
-        t0 = now;
-      }
-      if (!startedRef.current) {
-        paintScene(now / 1000);
-        out?.draw();
-        rafId = requestAnimationFrame(frame);
-        return;
-      }
-      watchSpeed(now);
-      const t = reduce ? GROW_END + 1 : (now - t0) / 1000;
+      rafId = 0;
+      if (!inView) return;
+      if (t0 === null && mostlyInView) t0 = now;
+      if (t0 !== null) watchSpeed(now);
+      const t = reduce ? GROW_END + 1 : t0 === null ? 0 : (now - t0) / 1000;
       paintScene(t);
       out?.draw();
-      if ((t >= GROW_END - 0.5 || reduce) && !bloomReportedRef.current) {
-        bloomReportedRef.current = true;
-        onBloomRef.current?.();
-      }
-      if (!reduce) rafId = requestAnimationFrame(frame);
+      if (!reduce) wake();
     }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        mostlyInView = entry.intersectionRatio >= 0.59;
+        if (inView) {
+          wake();
+        } else {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+          lastNow = 0;
+        }
+      },
+      { threshold: [0, 0.6] }
+    );
 
     const onResize = () => {
       updateLayout();
       out?.resize();
-      if (reduce && startedRef.current) {
-        paintScene(GROW_END + 1);
-        out?.draw();
-      }
+      wake();
     };
 
     const replay = () => {
-      if (!startedRef.current) return;
-      t0 = performance.now();
+      t0 = null;
+      wake();
     };
+    replayRef.current = replay;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target !== cv) return;
@@ -854,22 +856,27 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
     };
 
     window.addEventListener("resize", onResize);
-    cv.addEventListener("pointerdown", replay);
+    cv.addEventListener("click", replay); // not pointerdown: a swipe starts with one
     cv.addEventListener("keydown", onKeyDown);
-    rafId = requestAnimationFrame(frame);
+    observer.observe(cv);
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
       window.removeEventListener("resize", onResize);
-      cv.removeEventListener("pointerdown", replay);
+      cv.removeEventListener("click", replay);
       cv.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
+  useEffect(() => {
+    if (run) replayRef.current?.();
+  }, [run]);
+
   return createElement("canvas", {
     ref: canvasRef,
     tabIndex: 0,
-    className: `ascii-bouquet-canvas ${className}`.trim(),
+    className: "ascii-bouquet-canvas",
     "aria-label": "An animated bouquet of pink lilies drawn in colored ASCII characters. Click or press Enter to replay the bloom.",
   });
 }

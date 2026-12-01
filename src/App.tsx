@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsciiBouquet from "./components/AsciiBouquet.tsx";
-import ReelGallery from "./components/ReelGallery.tsx";
 import Particles from "./components/Particles.tsx";
-import { GREETING, PHOTOS } from "./data/greeting.ts";
+import { GREETING, NOTE_HIGHLIGHTS, NOTE_PARTS, PHOTOS } from "./data/greeting.ts";
 import "./App.css";
 
-type StageView = "bouquet" | "gallery";
 type SoundState = "on" | "muted" | "blocked";
 
+// one star per month, on an arch from left to right
+const STARS = Array.from({ length: 12 }, (_, i) => {
+  const a = Math.PI * (1 - i / 11);
+  return { left: `${50 + 50 * Math.cos(a)}%`, bottom: `${100 * Math.sin(a)}%`, animationDelay: `${300 + i * 180}ms` };
+});
+
 export default function App() {
-  const [started, setStarted] = useState(false);
-  const [gateLeaving, setGateLeaving] = useState(false);
-  const [greetingVisible, setGreetingVisible] = useState(false);
-  const [view, setView] = useState<StageView>("bouquet");
+  const [opened, setOpened] = useState(false);
+  const [run, setRun] = useState(0);
   const [soundState, setSoundState] = useState<SoundState>("blocked");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const resumeOnReturnRef = useRef(false);
+  const storyRef = useRef<HTMLDivElement | null>(null);
+  const coverRef = useRef<HTMLButtonElement | null>(null);
+  const bloomRef = useRef<HTMLElement | null>(null);
 
   const playMusic = useCallback(async (fromStart = false) => {
     const bgm = audioRef.current;
@@ -37,16 +42,35 @@ export default function App() {
     }
   }, []);
 
-  const handleOpenGate = useCallback(() => {
-    if (started || gateLeaving) return;
-    setGateLeaving(true);
-    setStarted(true);
+  const toBloom = useCallback(() => {
+    bloomRef.current?.scrollIntoView();
+    storyRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // screens 2+ only exist after the first tap, so the first scroll has to wait for them
+  useEffect(() => {
+    if (opened) toBloom();
+  }, [opened, toBloom]);
+
+  const handleCover = () => {
+    if (opened) {
+      toBloom();
+      return;
+    }
+    setOpened(true);
     const bgm = audioRef.current;
     if (bgm) {
       bgm.muted = false;
       void playMusic(true);
     }
-  }, [started, gateLeaving, playMusic]);
+  };
+
+  const handleReadAgain = () => {
+    // jump, not glide: gliding would pass over the bouquet and start the bloom early
+    storyRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    coverRef.current?.focus({ preventScroll: true });
+    setRun((n) => n + 1);
+  };
 
   const handleToggleSound = useCallback(() => {
     const bgm = audioRef.current;
@@ -100,66 +124,75 @@ export default function App() {
         />
       </div>
 
-      {/* Stage 1 & 2: Pink Lily ASCII Bouquet + Greeting Overlay */}
-      <section
-        className={`stage-layer stage-bouquet ${view === "bouquet" ? "is-active" : "is-hidden"} ${started ? "is-started" : ""}`}
-        aria-hidden={view !== "bouquet"}
-      >
-        <AsciiBouquet started={started} onBloomComplete={() => setGreetingVisible(true)} />
-
-        <div className={`greeting-card ${greetingVisible ? "show" : ""}`} aria-live="polite">
-          <h1 className="greeting-title">{GREETING.title}</h1>
-          <p className="greeting-note">{GREETING.note}</p>
-          <div className="greeting-from">{GREETING.signature}</div>
-          <button
-            type="button"
-            className="pill-btn cta-memories"
-            onClick={() => setView("gallery")}
-          >
-            {GREETING.ctaGallery}
-          </button>
-        </div>
-      </section>
-
-      {/* Stage 3: React Bits Pro Reel Gallery */}
-      <section
-        className={`stage-layer stage-gallery ${view === "gallery" ? "is-active" : "is-hidden"}`}
-        aria-hidden={view !== "gallery"}
-      >
-        <ReelGallery images={PHOTOS.map((p) => p.src)} paused={view !== "gallery"} />
-
-        <header className="gallery-topbar">
-          <button
-            type="button"
-            className="pill-btn back-btn"
-            onClick={() => setView("bouquet")}
-          >
-            {GREETING.ctaBack}
-          </button>
-          <div className="gallery-caption">Happy 1st Anniversary - Madam baby &amp; Dodong</div>
-        </header>
-
-      </section>
-
-      {/* Opening Gate */}
-      {!started && (
+      <div className="story" ref={storyRef} tabIndex={0}>
         <button
           type="button"
-          className={`opening-gate ${gateLeaving ? "leaving" : ""}`}
-          onClick={handleOpenGate}
-          aria-label="Open your anniversary bouquet"
+          className="screen cover"
+          ref={coverRef}
+          onClick={handleCover}
+          aria-label={`Open ${GREETING.recipient}'s anniversary issue`}
         >
-          <span className="gate-name">for {GREETING.recipient}</span>
-          <span className="gate-sub">tap to open</span>
+          <span className="stars" aria-hidden="true">
+            {STARS.map((style, i) => (
+              <span key={i} className="star" style={style}>
+                ✦
+              </span>
+            ))}
+          </span>
+          <span className="cover-name">{GREETING.recipient}</span>
+          <span className="small-line">{GREETING.coverLine}</span>
         </button>
-      )}
 
-      {/* Persistent Sound Control */}
-      {started && (
+        {opened && (
+          <>
+            <section className="screen bloom" ref={bloomRef}>
+              <h1 className="bloom-name">{GREETING.recipient}</h1>
+              <AsciiBouquet run={run} />
+            </section>
+
+            {NOTE_PARTS.map((part, i) => {
+              const [before, after] = part.split(NOTE_HIGHLIGHTS[i]);
+              return (
+                <section className="screen note" key={i}>
+                  <p>
+                    {before}
+                    <em>{NOTE_HIGHLIGHTS[i]}</em>
+                    {after}
+                  </p>
+                  {i === NOTE_PARTS.length - 1 && <p className="signature">{GREETING.signature}</p>}
+                </section>
+              );
+            })}
+
+            {PHOTOS.map(({ src, caption }, i) => (
+              <figure className="screen photo" key={src}>
+                <img
+                  src={src}
+                  alt={caption ?? `Photo ${i + 1} of Steffi and Dodong`}
+                  loading="lazy"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    img.dataset.orient = img.naturalWidth > img.naturalHeight ? "landscape" : "portrait";
+                  }}
+                />
+                {caption && <figcaption>{caption}</figcaption>}
+              </figure>
+            ))}
+
+            <section className="screen closing">
+              <h2>{GREETING.closing}</h2>
+              <button type="button" className="again" onClick={handleReadAgain}>
+                {GREETING.again}
+              </button>
+            </section>
+          </>
+        )}
+      </div>
+
+      {opened && (
         <button
           type="button"
-          className="pill-btn sound-btn"
-          data-state={soundState}
+          className="sound-btn"
           onClick={handleToggleSound}
           aria-label={soundState === "on" ? "Mute background music" : "Unmute background music"}
         >
@@ -179,9 +212,7 @@ export default function App() {
               <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
             )}
           </svg>
-          <span className="sound-label">
-            {soundState === "on" ? "music on" : soundState === "muted" ? "muted" : "tap for music"}
-          </span>
+          {soundState === "blocked" && <span>tap for music</span>}
         </button>
       )}
     </main>
