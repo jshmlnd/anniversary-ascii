@@ -87,9 +87,9 @@ The old heading "Happy 1st Anniversary, Steffi" is no longer shown on screen, si
 - Phone portrait first, desktop must work. Respect safe areas.
 - The current uncommitted edits (Pearlington font, "Madam baby & Dodong", hint removed) are carried into the redesign.
 
-## Needed from Dodong
+## Photos
 
-Real photos in `public/photos/`. The ten placeholders stay until then, and the design will not look right with them.
+Ten real photos are now in `public/photos/` (`.jpg`, `.jpeg`, `.png`), replacing the placeholders; `PHOTOS` still lists the old `.svg` names and must be updated. Eight are portrait. `photo-9` (720×540) and `photo-10` (640×480) are landscape and small, so they may look soft on a large screen. Captions are Dodong's to write; without one, a photo has no caption. The test that expects ten `.svg` placeholders follows the new list.
 
 ## Left to the builder
 
