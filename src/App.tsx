@@ -26,7 +26,7 @@ export default function App() {
   const playMusic = useCallback(async (fromStart = false) => {
     const bgm = audioRef.current;
     if (!bgm) return;
-    bgm.volume = 0.85;
+    bgm.volume = 0.4;
     if (fromStart) {
       try {
         bgm.currentTime = 0;

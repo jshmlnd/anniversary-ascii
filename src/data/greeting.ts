@@ -70,9 +70,9 @@ export const STAY_BUDS: Array<[number, number, number, PinkLilyKey]> = [
 // Drop your own photos into public/photos/ and list them here; add caption: "..." for a line under one
 export const PHOTOS: { src: string; caption?: string }[] = [
   { src: "/photos/photo-1.jpg" },
-  { src: "/photos/photo-2.jpg" },
-  { src: "/photos/photo-3.jpg" },
-  { src: "/photos/photo-4.png" },
+  { src: "/photos/photo-2.jpeg" },
+  { src: "/photos/photo-3.jpeg" },
+  { src: "/photos/photo-4.jpeg" },
   { src: "/photos/photo-5.jpeg" },
   { src: "/photos/photo-6.jpeg" },
   { src: "/photos/photo-7.jpeg" },

@@ -101,12 +101,16 @@ button:focus-visible,
   align-items: center;
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top, 0px) + 4vh) 16px calc(env(safe-area-inset-bottom, 0px) + 4vh);
+  /* svh = what is visible with the phone's toolbars showing; the vh line above is for old browsers */
+  padding: calc(env(safe-area-inset-top, 0px) + 4svh) 16px calc(env(safe-area-inset-bottom, 0px) + 4svh);
 }
 
 .stars {
   position: relative;
   width: min(80vw, 56vh);
+  width: min(80vw, 56svh);
   height: min(22vmin, 18vh);
+  height: min(22vmin, 18svh);
   flex: none;
 }
 
@@ -135,6 +139,7 @@ button:focus-visible,
   transform: rotate(180deg);
   font-family: var(--display);
   font-size: min(52vw, 29vh);
+  font-size: min(52vw, 29svh);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -146,11 +151,15 @@ button:focus-visible,
 /* Bloom */
 .bloom-name {
   position: absolute;
-  /* the topmost lily sits near max(20vh, 83vh - 105vw), from computeGridLayout; start just above so it grows over the name */
+  z-index: 1; /* in front of the bouquet */
+  pointer-events: none; /* a tap on her name still replays the bloom underneath */
+  /* the topmost lily sits near max(20vh, 83vh - 105vw), from computeGridLayout; start just above so they overlap */
   top: calc(env(safe-area-inset-top, 0px) + max(20vh, 83vh - 105vw) - min(21vw, 14vh));
+  top: calc(env(safe-area-inset-top, 0px) + max(20svh, 83svh - 105vw) - min(21vw, 14svh));
   width: 100%;
   font-family: var(--display);
   font-size: min(30vw, 20vh);
+  font-size: min(30vw, 20svh);
   font-weight: 400;
   line-height: 1.2;
   text-align: center;

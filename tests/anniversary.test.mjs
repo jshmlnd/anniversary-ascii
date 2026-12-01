@@ -62,3 +62,24 @@ test("App wires the sky, bouquet, song, note and photos", () => {
   for (const re of [/<Particles/, /<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
   assert.doesNotMatch(appSrc, /ReelGallery/);
 });
+
+test("her name sits in front of the bouquet and lets taps through to it", () => {
+  const css = fs.readFileSync("src/App.css", "utf8");
+  const start = css.indexOf(".bloom-name {");
+  const body = css.slice(start, css.indexOf("}", start));
+  assert.match(body, /z-index: 1;/);
+  assert.match(body, /pointer-events: none;/);
+});
+
+test("cover and bloom name size from the visible screen, so phone toolbars cannot push them off", () => {
+  const css = fs.readFileSync("src/App.css", "utf8").replace(/\r\n/g, "\n");
+  for (const selector of [".cover", ".stars", ".cover-name", ".bloom-name"]) {
+    const start = css.indexOf(`\n${selector} {`);
+    assert.ok(start >= 0, `no rule for ${selector}`);
+    const body = css.slice(start, css.indexOf("}", start));
+    for (const [, property, value] of body.matchAll(/^\s*([\w-]+):\s*([^;]*\dvh[^;]*);/gm)) {
+      // the vh line stays as the fallback for old browsers; an svh line must follow it
+      assert.ok(body.includes(`${property}: ${value.replace(/(\d)vh/g, "$1svh")};`), `${selector} ${property}`);
+    }
+  }
+});

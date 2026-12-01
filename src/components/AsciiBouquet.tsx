@@ -653,8 +653,9 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
 
           float jit = 0.82 + 0.36 * hash(cell * 1.73 + 5.1);
           vec3 col = sat(c, 1.12) * min(1.0 / m, 1.36) * jit;
-          vec3 outc = col * mix(0.3, 1.32, g) + glow;
-          gl_FragColor = vec4(outc, 1.0);
+          // only the character is painted, nothing behind it (premultiplied alpha)
+          float a = max(g, max(glow.r, max(glow.g, glow.b)));
+          gl_FragColor = vec4(min(col * 1.32 * g + glow, vec3(a)), a);
         }`;
       function sh(type: number, src: string) {
         const s = gl!.createShader(type)!;
@@ -731,7 +732,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
           wa.height = atlas.height;
           const id = actx.getImageData(0, 0, atlas.width, atlas.height);
           for (let i = 0; i < id.data.length; i += 4) {
-            id.data[i + 3] = 110 + id.data[i] * 0.57;
+            id.data[i + 3] = id.data[i];
             id.data[i] = id.data[i + 1] = id.data[i + 2] = 255;
           }
           wctx.putImageData(id, 0, 0);
