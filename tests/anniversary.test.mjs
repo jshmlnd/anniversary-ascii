@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { GREETING, PINK_LILY_PALETTES, LILY_DEFS, PHOTOS } from "../src/data/greeting.ts";
-import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout } from "../src/lib/bouquetMath.ts";
+import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout, computeReelStripPlan } from "../src/lib/bouquetMath.ts";
 
 test("GREETING contains exact personal copy for Steffi and Dodong", () => {
   assert.equal(GREETING.recipient, "Steffi");
@@ -50,4 +50,15 @@ test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell g
   assert.ok(hd.cw >= 3 && hd.ch >= 5);
   assert.ok(hd.cols > 50 && hd.rows > 50);
 });
+
+test("computeReelStripPlan tiles photo plates across target span and handles empty/partial lists", () => {
+  assert.deepEqual(computeReelStripPlan([], 100, 1000, 16), { items: [], totalSpan: 0 });
+  const plan = computeReelStripPlan([1.5, 0.8, 1.2], 100, 800, 16, 0.6, 2.0);
+  assert.ok(plan.items.length >= 3);
+  assert.ok(plan.totalSpan >= 800);
+  for (const item of plan.items) {
+    assert.ok(item.width >= 60 && item.width <= 200);
+  }
+});
+
 
