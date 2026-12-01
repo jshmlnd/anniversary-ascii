@@ -167,3 +167,21 @@ export function buildPetal(
   for (const q of ctr) z += q[2];
   return { ctr, hws, nrm, T, at, cup, fold, z: z / ctr.length, nMid: nrm[Math.round(PN * 0.45)] };
 }
+
+export function computeGridLayout(width: number, height: number, dpr: number, qualityDrop = 0) {
+  const safeDpr = clamp(dpr || 1, 1, 2);
+  const W = Math.max(1, Math.round(Math.max(1, width) * safeDpr));
+  const H = Math.max(1, Math.round(Math.max(1, height) * safeDpr));
+  const RES = 0.16;
+  const Hb = H * (1 - RES);
+  const S = Math.max(0.05, Math.min(W / 960, Hb / 1330));
+  const ox = W / 2;
+  const oy = H * RES + Hb / 2 + 545 * S + Math.max(0, (Hb - 1330 * S) / 2) * 0.6;
+  const bottom = (H - oy) / S + 40;
+  const ch = Math.max(5, Math.round((1180 * S) / (260 / (1 + 0.38 * qualityDrop))));
+  const cw = Math.max(3, Math.round(ch * 0.78));
+  const cols = Math.max(1, Math.ceil(W / cw));
+  const rows = Math.max(1, Math.ceil(H / ch));
+  return { W, H, cw, ch, cols, rows, S, ox, oy, bottom };
+}
+

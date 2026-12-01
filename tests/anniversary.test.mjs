@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { GREETING, PINK_LILY_PALETTES, LILY_DEFS, PHOTOS } from "../src/data/greeting.ts";
-import { clamp, smooth, stemPoint, swayX, buildPetal } from "../src/lib/bouquetMath.ts";
+import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout } from "../src/lib/bouquetMath.ts";
 
 test("GREETING contains exact personal copy for Steffi and Dodong", () => {
   assert.equal(GREETING.recipient, "Steffi");
@@ -40,3 +40,14 @@ test("Local music.mp3 and 10 placeholder photos exist in public/", () => {
     assert.ok(fs.existsSync(`public${p}`), `Missing public${p}`);
   }
 });
+
+test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell grid", () => {
+  const zero = computeGridLayout(0, 0, 1, 0);
+  assert.ok(zero.W >= 1 && zero.H >= 1);
+  assert.ok(zero.cols >= 1 && zero.rows >= 1);
+
+  const hd = computeGridLayout(1280, 800, 1.5, 0);
+  assert.ok(hd.cw >= 3 && hd.ch >= 5);
+  assert.ok(hd.cols > 50 && hd.rows > 50);
+});
+
