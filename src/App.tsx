@@ -83,7 +83,7 @@ export default function App() {
 
       {/* Stage 1 & 2: Pink Lily ASCII Bouquet + Greeting Overlay */}
       <section
-        className={`stage-layer stage-bouquet ${view === "bouquet" ? "is-active" : "is-hidden"}`}
+        className={`stage-layer stage-bouquet ${view === "bouquet" ? "is-active" : "is-hidden"} ${started ? "is-started" : ""}`}
         aria-hidden={view !== "bouquet"}
       >
         <AsciiBouquet started={started} onBloomComplete={() => setGreetingVisible(true)} />
@@ -117,10 +117,9 @@ export default function App() {
           >
             {GREETING.ctaBack}
           </button>
-          <div className="gallery-caption">Happy 1st Anniversary · Steffi &amp; Dodong</div>
+          <div className="gallery-caption">Happy 1st Anniversary - Madam baby &amp; Dodong</div>
         </header>
 
-        <div className="gallery-hint">Drag or scroll to explore our memories</div>
       </section>
 
       {/* Opening Gate */}

@@ -8,6 +8,22 @@
   color-scheme: dark;
 }
 
+@font-face {
+  font-family: "Pearlington";
+  src: url("/font/Pearlington%20Fragrances.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pearlington";
+  src: url("/font/Pearlington%20Fragrances%20Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 *,
 *::before,
 *::after {
@@ -26,6 +42,20 @@ body,
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.pearlington-font {
+  font-family: "Pearlington", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-style: normal;
+}
+
+.xmind-font {
+  font-family: "Xmind", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-style: normal;
 }
 
 .anniversary-app {
@@ -54,6 +84,39 @@ body,
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+.stage-bouquet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 62%, rgba(255, 220, 235, 0.3), rgba(214, 92, 155, 0.12) 24%, transparent 58%);
+  transform: scale(0.72);
+}
+
+.stage-bouquet.is-started::before {
+  animation: bouquet-light 3.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes bouquet-light {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  60% {
+    opacity: 0.48;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
 }
 
 .ascii-bouquet-canvas {
@@ -93,7 +156,7 @@ body,
 }
 
 .gate-name {
-  font: italic 500 clamp(36px, 9vw, 58px) / 1.05 "Cormorant Garamond", Georgia, serif;
+  font: normal 500 clamp(36px, 9vw, 58px) / 1.05 "Pearlington", sans-serif;
   color: #fbcfe8;
   text-shadow: 0 0 24px rgba(244, 114, 182, 0.55);
 }
@@ -293,6 +356,9 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .gate-sub {
+    animation: none;
+  }
+  .stage-bouquet.is-started::before {
     animation: none;
   }
 }
