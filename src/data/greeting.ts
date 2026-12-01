@@ -23,14 +23,14 @@ export const GREETING = {
   title: "Happy 1st Anniversary, Steffi",
   note: `Happy 1st anniversary baby! I love you so much, thank you for always choosing to stay. Like what the music says "At kahit madalas na tayong 'di magkasunduan, Ikaw pa rin ang uuwian", I will always choose you no matter the situation. Love na love ikaw lagi ni dodong, I love you, I will never get tired of telling you how much I love you.`,
   signature: "— Dodong",
-  coverLine: "issue one · tap to open",
+  coverLine: "tap to start",
   closing: "Madam baby & Dodong",
-  again: "read it again",
+  again: "back to top",
 } as const;
 
 // one screen each; split at sentence ends so the note itself is never retyped
 export const NOTE_PARTS: string[] = GREETING.note.split(/(?<=[!.]) (?=I love|Like|Love)/);
-export const NOTE_HIGHLIGHTS: string[] = ["anniversary baby", "always choosing", "I will always choose you", "never get tired"];
+export const NOTE_HIGHLIGHTS: string[] = ["1st anniversary", "always choosing to stay", "I will always choose you", "never get tired"];
 
 export const PINK_LILY_PALETTES: Record<PinkLilyKey, LilyPalette> = {
   stargazer: { c: ["#5c0632", "#d82b82", "#ff9ec8"], an: "#f4b840", fk: "#4a0424", rays: false },

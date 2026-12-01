@@ -75,6 +75,17 @@ figure {
   scroll-snap-stop: always;
 }
 
+/* "3/16", stays put in the top right while the story scrolls under it */
+.page-number {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 20px);
+  right: calc(env(safe-area-inset-right, 0px) + 24px);
+  font-size: 15px;
+  text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); /* readable over bright photos */
+}
+
 button {
   border: 0;
   background: none;
@@ -165,6 +176,26 @@ button:focus-visible,
   text-align: center;
 }
 
+.scroll-hint {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); /* stays readable over the stems */
+}
+
+.scroll-hint span {
+  font-size: 24px;
+  line-height: 1;
+}
+
 .ascii-bouquet-canvas {
   position: absolute;
   inset: 0;
@@ -192,6 +223,31 @@ button:focus-visible,
   color: var(--pink);
 }
 
+.text-type-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-type-cursor {
+  display: inline-block;
+  margin-left: 0.1em;
+  color: var(--pink);
+  animation: text-type-blink 0.8s step-end infinite;
+}
+
+@keyframes text-type-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 .note .signature {
   margin-top: 0.6em;
   font-family: var(--display);
@@ -199,11 +255,50 @@ button:focus-visible,
 }
 
 /* Photos */
+.photo {
+  isolation: isolate;
+}
+
+.reel-gallery {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y; /* vertical swipes still move the story */
+  user-select: none;
+  cursor: grab;
+}
+
+.reel-gallery:active {
+  cursor: grabbing;
+}
+
+.reel-gallery:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: -4px;
+}
+
+.reel-gallery-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .photo img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.photo::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: url("/textures/film-grain.png") repeat;
+  opacity: 0.12;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  content: "";
 }
 
 @media (orientation: portrait) {
@@ -220,6 +315,7 @@ button:focus-visible,
 
 .photo figcaption {
   position: absolute;
+  z-index: 2;
   left: 0;
   right: 0;
   bottom: 0;

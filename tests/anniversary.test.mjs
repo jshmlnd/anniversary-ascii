@@ -60,13 +60,38 @@ test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell g
 test("App wires the sky, bouquet, song, note and photos", () => {
   const appSrc = fs.readFileSync("src/App.tsx", "utf8");
   for (const re of [/<Particles/, /<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
-  assert.doesNotMatch(appSrc, /ReelGallery/);
+  assert.match(appSrc, /<ReelGallery images=\{REEL_IMAGES\}/);
+  // the reel must not swallow the vertical wheel, or she cannot get past it
+  const reel = fs.readFileSync("src/components/ReelGallery.tsx", "utf8");
+  assert.match(reel, /Math\.abs\(e\.deltaX\) <= Math\.abs\(e\.deltaY\)\) return;/);
 });
 
 test("her name sits in front of the bouquet and lets taps through to it", () => {
   const css = fs.readFileSync("src/App.css", "utf8");
   const start = css.indexOf(".bloom-name {");
   const body = css.slice(start, css.indexOf("}", start));
+  assert.match(body, /z-index: 1;/);
+  assert.match(body, /pointer-events: none;/);
+});
+
+test("one sticky page number counts up out of the real total", () => {
+  const app = fs.readFileSync("src/App.tsx", "utf8");
+  // bloom, the note parts, one photo reel, closing
+  assert.match(app, /const pageCount = NOTE_PARTS\.length \+ 3;/);
+  assert.match(app, /onScroll=/);
+  assert.equal(app.match(/className="page-number"/g)?.length, 1);
+  const css = fs.readFileSync("src/App.css", "utf8");
+  assert.match(css, /\.page-number \{\s*position: fixed;/);
+  assert.doesNotMatch(css, /counter\(page\)/);
+});
+
+test("the bloom screen tells her to scroll up, without blocking taps", () => {
+  assert.equal(GREETING.scrollHint, "scroll up for a surprise");
+  assert.match(fs.readFileSync("src/App.tsx", "utf8"), /GREETING\.scrollHint/);
+  const css = fs.readFileSync("src/App.css", "utf8");
+  const start = css.indexOf(".scroll-hint {");
+  const body = css.slice(start, css.indexOf("}", start));
+  assert.ok(start >= 0, "no .scroll-hint rule");
   assert.match(body, /z-index: 1;/);
   assert.match(body, /pointer-events: none;/);
 });

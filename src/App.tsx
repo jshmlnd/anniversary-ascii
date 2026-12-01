@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsciiBouquet from "./components/AsciiBouquet.tsx";
 import Particles from "./components/Particles.tsx";
+import ReelGallery from "./components/ReelGallery.tsx";
 import { GREETING, NOTE_HIGHLIGHTS, NOTE_PARTS, PHOTOS } from "./data/greeting.ts";
 import "./App.css";
+import { MoveUp } from "lucide-react";
 
 type SoundState = "on" | "muted" | "blocked";
+const LARGE_SCREEN_QUERY = "(min-width: 1024px)";
+// module constant: a new array each render would make the reel rebuild on every scroll
+const REEL_IMAGES = PHOTOS.map((p) => p.src);
 
 // one star per month, on an arch from left to right
 const STARS = Array.from({ length: 12 }, (_, i) => {
@@ -12,10 +17,87 @@ const STARS = Array.from({ length: 12 }, (_, i) => {
   return { left: `${50 + 50 * Math.cos(a)}%`, bottom: `${100 * Math.sin(a)}%`, animationDelay: `${300 + i * 180}ms` };
 });
 
+function TextTypeNote({
+  before,
+  highlight,
+  after,
+  signature,
+}: {
+  before: string;
+  highlight: string;
+  after: string;
+  signature?: string;
+}) {
+  const [typedCount, setTypedCount] = useState(0);
+  const [isVisible, setIsVisible] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const noteRef = useRef<HTMLParagraphElement | null>(null);
+  const segments = [before, highlight, after].map((segment) => Array.from(segment));
+  const total = segments.reduce((count, segment) => count + segment.length, 0);
+  const shownCount = reducedMotion ? total : typedCount;
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const note = noteRef.current;
+    if (!note) return;
+    if (!("IntersectionObserver" in window)) {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.1 });
+    observer.observe(note);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isVisible || reducedMotion || typedCount >= total) return;
+    const timeout = window.setTimeout(() => setTypedCount((count) => count + 1), 32);
+    return () => window.clearTimeout(timeout);
+  }, [isVisible, reducedMotion, total, typedCount]);
+
+  let remaining = shownCount;
+  const typedSegments = segments.map((segment, index) => {
+    const count = Math.min(segment.length, remaining);
+    remaining -= count;
+    const text = segment.slice(0, count).join("");
+    return index === 1 ? <em key={index}>{text}</em> : text;
+  });
+  const complete = shownCount >= total;
+
+  return (
+    <>
+      <p ref={noteRef}>
+        <span className="text-type-sr">{before + highlight + after}</span>
+        <span aria-hidden="true">
+          {typedSegments}
+          {isVisible && !reducedMotion && !complete && <span className="text-type-cursor">|</span>}
+        </span>
+      </p>
+      {signature && complete && <p className="signature">{signature}</p>}
+    </>
+  );
+}
+
 export default function App() {
   const [opened, setOpened] = useState(false);
   const [run, setRun] = useState(0);
+  const [page, setPage] = useState(0); // 0 is the cover
+  const [isLargeScreen, setIsLargeScreen] = useState(() => window.matchMedia(LARGE_SCREEN_QUERY).matches);
   const [soundState, setSoundState] = useState<SoundState>("blocked");
+  const pageCount = NOTE_PARTS.length + 3; // bloom, the notes, one photo reel, closing
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const resumeOnReturnRef = useRef(false);
@@ -23,10 +105,17 @@ export default function App() {
   const coverRef = useRef<HTMLButtonElement | null>(null);
   const bloomRef = useRef<HTMLElement | null>(null);
 
+  useEffect(() => {
+    const media = window.matchMedia(LARGE_SCREEN_QUERY);
+    const update = () => setIsLargeScreen(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
   const playMusic = useCallback(async (fromStart = false) => {
     const bgm = audioRef.current;
     if (!bgm) return;
-    bgm.volume = 0.4;
+    bgm.volume = 0.02;
     if (fromStart) {
       try {
         bgm.currentTime = 0;
@@ -66,8 +155,7 @@ export default function App() {
   };
 
   const handleReadAgain = () => {
-    // jump, not glide: gliding would pass over the bouquet and start the bloom early
-    storyRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    storyRef.current?.scrollTo({ top: 0 });
     coverRef.current?.focus({ preventScroll: true });
     setRun((n) => n + 1);
   };
@@ -124,7 +212,17 @@ export default function App() {
         />
       </div>
 
-      <div className="story" ref={storyRef} tabIndex={0}>
+      <div
+        className="story"
+        ref={storyRef}
+        tabIndex={0}
+        onScroll={(e) => {
+          // the last screen that has reached mid-view; note screens can be taller than the view
+          const { scrollTop, clientHeight, children } = e.currentTarget;
+          const mid = scrollTop + clientHeight / 2;
+          setPage(Array.from(children).filter((el) => (el as HTMLElement).offsetTop <= mid).length - 1);
+        }}
+      >
         <button
           type="button"
           className="screen cover"
@@ -154,30 +252,19 @@ export default function App() {
               const [before, after] = part.split(NOTE_HIGHLIGHTS[i]);
               return (
                 <section className="screen note" key={i}>
-                  <p>
-                    {before}
-                    <em>{NOTE_HIGHLIGHTS[i]}</em>
-                    {after}
-                  </p>
-                  {i === NOTE_PARTS.length - 1 && <p className="signature">{GREETING.signature}</p>}
+                  <TextTypeNote
+                    before={before}
+                    highlight={NOTE_HIGHLIGHTS[i]}
+                    after={after ?? ""}
+                    signature={i === NOTE_PARTS.length - 1 ? GREETING.signature : undefined}
+                  />
                 </section>
               );
             })}
 
-            {PHOTOS.map(({ src, caption }, i) => (
-              <figure className="screen photo" key={src}>
-                <img
-                  src={src}
-                  alt={caption ?? `Photo ${i + 1} of Steffi and Dodong`}
-                  loading="lazy"
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    img.dataset.orient = img.naturalWidth > img.naturalHeight ? "landscape" : "portrait";
-                  }}
-                />
-                {caption && <figcaption>{caption}</figcaption>}
-              </figure>
-            ))}
+            <section className="screen photo-gallery" aria-label="Photos of Steffi and Dodong">
+              <ReelGallery images={REEL_IMAGES} rows={isLargeScreen ? 3 : 4} rowHeight={isLargeScreen ? 220 : 170} />
+            </section>
 
             <section className="screen closing">
               <h2>{GREETING.closing}</h2>
@@ -188,6 +275,12 @@ export default function App() {
           </>
         )}
       </div>
+
+      {page > 0 && (
+        <div className="page-number">
+          {page}/{pageCount}
+        </div>
+      )}
 
       {opened && (
         <button
