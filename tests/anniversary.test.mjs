@@ -61,4 +61,13 @@ test("computeReelStripPlan tiles photo plates across target span and handles emp
   }
 });
 
+test("App entry files exist and wire AsciiBouquet, ReelGallery, and music.mp3", () => {
+  const appSrc = fs.readFileSync("src/App.tsx", "utf8");
+  assert.match(appSrc, /AsciiBouquet/);
+  assert.match(appSrc, /ReelGallery/);
+  assert.match(appSrc, /\/music\.mp3/);
+  assert.match(appSrc, /GREETING/);
+});
+
+
 
