@@ -1,5 +1,5 @@
 :root {
-  --bg: #030206;
+  --bg: #0b0710;
   --ink: #fdf2f8;
   --ink-soft: #f5d0e6;
   --pink-glow: rgba(244, 114, 182, 0.42);
@@ -86,37 +86,9 @@ body,
   pointer-events: none;
 }
 
-.stage-bouquet::before {
-  content: "";
-  position: absolute;
+.sky {
+  position: fixed;
   inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(ellipse at 50% 62%, rgba(255, 220, 235, 0.3), rgba(214, 92, 155, 0.12) 24%, transparent 58%);
-  transform: scale(0.72);
-}
-
-.stage-bouquet.is-started::before {
-  animation: bouquet-light 3.3s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes bouquet-light {
-  0% {
-    opacity: 0;
-    transform: scale(0.72);
-  }
-  18% {
-    opacity: 0.85;
-  }
-  60% {
-    opacity: 0.48;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.12);
-  }
 }
 
 .ascii-bouquet-canvas {
@@ -126,7 +98,6 @@ body,
   height: 100%;
   display: block;
   cursor: pointer;
-  background: #000;
   touch-action: none;
   outline: none;
 }
@@ -262,10 +233,6 @@ body,
 }
 
 /* Reel Gallery Stage */
-.stage-gallery {
-  background: radial-gradient(circle at 50% 45%, #160714 0%, #050207 75%);
-}
-
 .reel-gallery {
   position: relative;
   width: 100%;
@@ -356,9 +323,6 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .gate-sub {
-    animation: none;
-  }
-  .stage-bouquet.is-started::before {
     animation: none;
   }
 }

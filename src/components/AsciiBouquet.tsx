@@ -199,7 +199,6 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
       oy = 0,
       BOTTOM = 200;
     let qualityDrop = 0;
-    let stars: Array<{ x: number; y: number; ph: number; sp: number; a: number; big: boolean }> = [];
 
     function buildAtlas(cellW: number, cellH: number) {
       const big = 64;
@@ -261,20 +260,6 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
       scene.width = cols * SCN;
       scene.height = rows * SCN;
       buildAtlas(cw, ch);
-
-      const sr = mulberry(424242);
-      const count = Math.max(20, Math.round((window.innerWidth * window.innerHeight) / 4200));
-      stars = [];
-      for (let i = 0; i < count; i++) {
-        stars.push({
-          x: sr(),
-          y: sr(),
-          ph: sr() * TAU,
-          sp: 0.5 + sr() * 1.4,
-          a: 0.55 + sr() * 0.45,
-          big: sr() < 0.18,
-        });
-      }
     }
 
     function drawStem(g: CanvasRenderingContext2D, st: FullStem, t: number, fl = 0): number {
@@ -601,14 +586,6 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
       g.fillStyle = "#000";
       g.fillRect(0, 0, scene.width, scene.height);
 
-      for (const s of stars) {
-        const tw = 0.55 + 0.45 * Math.pow(Math.sin(t * s.sp + s.ph), 2);
-        const v = Math.round(255 * s.a * tw);
-        g.fillStyle = `rgb(${v},${Math.round(v * 0.92)},${v})`;
-        const r = s.big ? SCN * 1.4 : SCN * 0.9;
-        g.fillRect(s.x * scene.width - r / 2, s.y * scene.height - r / 2, r, r);
-      }
-
       if (!startedRef.current) return;
 
       g.setTransform((SCN * S) / cw, 0, 0, (SCN * S) / ch, (SCN * ox) / cw, (SCN * oy) / ch);
@@ -644,7 +621,7 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
     }
 
     function makeGL(target: HTMLCanvasElement) {
-      const gl = target.getContext("webgl", { antialias: false, alpha: false });
+      const gl = target.getContext("webgl", { antialias: false, alpha: true });
       if (!gl) return null;
       const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
       const fs = `
@@ -670,7 +647,7 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
           vec2 cell = floor(px / uCell);
           vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
           float m = max(c.r, max(c.g, c.b));
-          if (m < 0.06) { gl_FragColor = vec4(glow, 1.0); return; }
+          if (m < 0.06) { gl_FragColor = vec4(glow, max(glow.r, max(glow.g, glow.b))); return; }
 
           float v = pow(m, 0.6);
           float lvl = 1.0 + clamp(floor(v * (uLevels - 1.0) + (hash(cell) - 0.5) * 1.1), 0.0, uLevels - 2.0);
@@ -794,9 +771,6 @@ export default function AsciiBouquet({ started, onBloomComplete, className = "" 
           ctx.globalCompositeOperation = "source-in";
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(small, 0, 0, cols * cw, rows * ch);
-          ctx.globalCompositeOperation = "destination-over";
-          ctx.fillStyle = "#000";
-          ctx.fillRect(0, 0, W, H);
           ctx.globalCompositeOperation = "source-over";
         },
       };

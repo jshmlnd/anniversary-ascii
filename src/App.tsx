@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsciiBouquet from "./components/AsciiBouquet.tsx";
 import ReelGallery from "./components/ReelGallery.tsx";
+import Particles from "./components/Particles.tsx";
 import { GREETING, PHOTOS } from "./data/greeting.ts";
 import "./App.css";
 
@@ -80,6 +81,24 @@ export default function App() {
   return (
     <main className="anniversary-app">
       <audio ref={audioRef} src="/music.mp3" loop preload="auto" />
+
+      <div className="sky">
+        <Particles
+          particleColors={["#ec4899", "#f43f5e", "#ef4444"]}
+          particleCount={420}
+          particleSpread={10}
+          speed={0.1}
+          particleBaseSize={120}
+          sizeRandomness={1}
+          glow={0.9}
+          twinkle={0.7}
+          shape="sparkle"
+          hoverEffect="parallax"
+          moveParticlesOnHover
+          clickBurst
+          intro
+        />
+      </div>
 
       {/* Stage 1 & 2: Pink Lily ASCII Bouquet + Greeting Overlay */}
       <section
