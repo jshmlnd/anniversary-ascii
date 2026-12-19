@@ -4,7 +4,6 @@ import Particles from "./components/Particles.tsx";
 import ReelGallery from "./components/ReelGallery.tsx";
 import { GREETING, NOTE_HIGHLIGHTS, NOTE_PARTS, PHOTOS } from "./data/greeting.ts";
 import "./App.css";
-import { MoveUp } from "lucide-react";
 
 type SoundState = "on" | "muted" | "blocked";
 const LARGE_SCREEN_QUERY = "(min-width: 1024px)";

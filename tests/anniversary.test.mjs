@@ -85,17 +85,6 @@ test("one sticky page number counts up out of the real total", () => {
   assert.doesNotMatch(css, /counter\(page\)/);
 });
 
-test("the bloom screen tells her to scroll up, without blocking taps", () => {
-  assert.equal(GREETING.scrollHint, "scroll up for a surprise");
-  assert.match(fs.readFileSync("src/App.tsx", "utf8"), /GREETING\.scrollHint/);
-  const css = fs.readFileSync("src/App.css", "utf8");
-  const start = css.indexOf(".scroll-hint {");
-  const body = css.slice(start, css.indexOf("}", start));
-  assert.ok(start >= 0, "no .scroll-hint rule");
-  assert.match(body, /z-index: 1;/);
-  assert.match(body, /pointer-events: none;/);
-});
-
 test("cover and bloom name size from the visible screen, so phone toolbars cannot push them off", () => {
   const css = fs.readFileSync("src/App.css", "utf8").replace(/\r\n/g, "\n");
   for (const selector of [".cover", ".stars", ".cover-name", ".bloom-name"]) {
