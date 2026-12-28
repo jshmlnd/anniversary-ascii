@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/App.css"
+        ],
+        "createdAt": "2026-12-28T09:56:47.089Z",
+        "reason": "Claude decided: .note em uses a hard-edged gradient only to wipe from ink to pink as the words are typed; at rest the text is one solid color"
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout } from "
 
 test("GREETING contains exact personal copy for Steffi and Dodong", () => {
   assert.equal(GREETING.recipient, "Steffi");
-  assert.equal(GREETING.title, "Happy 1st Anniversary, Steffi");
+  assert.equal(GREETING.title, "Happy 1st Anniversary, Baby!");
   assert.match(GREETING.note, /At kahit madalas na tayong 'di magkasunduan, Ikaw pa rin ang uuwian/);
   assert.match(GREETING.note, /Love na love ikaw lagi ni dodong/);
   assert.equal(GREETING.signature, "— Dodong");
@@ -59,8 +59,9 @@ test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell g
 
 test("App wires the sky, bouquet, song, note and photos", () => {
   const appSrc = fs.readFileSync("src/App.tsx", "utf8");
-  for (const re of [/<Particles/, /<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
-  assert.match(appSrc, /<ReelGallery images=\{REEL_IMAGES\}/);
+  assert.ok(appSrc.indexOf("<Stardust") > 0 && appSrc.indexOf("<Stardust") < appSrc.indexOf("<Particles"), "the river lies behind the sparkles");
+  for (const re of [/<Particles/,/<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
+  assert.match(appSrc, /<ReelGallery photos=\{PHOTOS\}/);
   // the reel must not swallow the vertical wheel, or she cannot get past it
   const reel = fs.readFileSync("src/components/ReelGallery.tsx", "utf8");
   assert.match(reel, /Math\.abs\(e\.deltaX\) <= Math\.abs\(e\.deltaY\)\) return;/);
@@ -83,17 +84,6 @@ test("one sticky page number counts up out of the real total", () => {
   const css = fs.readFileSync("src/App.css", "utf8");
   assert.match(css, /\.page-number \{\s*position: fixed;/);
   assert.doesNotMatch(css, /counter\(page\)/);
-});
-
-test("the bloom screen tells her to scroll up, without blocking taps", () => {
-  assert.equal(GREETING.scrollHint, "scroll up for a surprise");
-  assert.match(fs.readFileSync("src/App.tsx", "utf8"), /GREETING\.scrollHint/);
-  const css = fs.readFileSync("src/App.css", "utf8");
-  const start = css.indexOf(".scroll-hint {");
-  const body = css.slice(start, css.indexOf("}", start));
-  assert.ok(start >= 0, "no .scroll-hint rule");
-  assert.match(body, /z-index: 1;/);
-  assert.match(body, /pointer-events: none;/);
 });
 
 test("cover and bloom name size from the visible screen, so phone toolbars cannot push them off", () => {

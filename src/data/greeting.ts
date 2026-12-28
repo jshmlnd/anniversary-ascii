@@ -20,7 +20,7 @@ export type PinkLilyKey =
 
 export const GREETING = {
   recipient: "Steffi",
-  title: "Happy 1st Anniversary, Steffi",
+  title: "Happy 1st Anniversary, Baby!",
   note: `Happy 1st anniversary baby! I love you so much, thank you for always choosing to stay. Like what the music says "At kahit madalas na tayong 'di magkasunduan, Ikaw pa rin ang uuwian", I will always choose you no matter the situation. Love na love ikaw lagi ni dodong, I love you, I will never get tired of telling you how much I love you.`,
   signature: "— Dodong",
   coverLine: "tap to start",
@@ -34,11 +34,11 @@ export const NOTE_HIGHLIGHTS: string[] = ["1st anniversary", "always choosing to
 
 export const PINK_LILY_PALETTES: Record<PinkLilyKey, LilyPalette> = {
   stargazer: { c: ["#5c0632", "#d82b82", "#ff9ec8"], an: "#f4b840", fk: "#4a0424", rays: false },
-  blush:     { c: ["#6e2246", "#f08cae", "#ffe4ef"], an: "#d97a2b", fk: "#6b1d3e", rays: false },
+  blush:     { c: ["#6e2246", "#ea7ba2", "#ffcfdf"], an: "#d97a2b", fk: "#6b1d3e", rays: false },
   rose:      { c: ["#520925", "#c91e63", "#ff7eb3"], an: "#f6c444", fk: "#3d0419", rays: false },
-  softPink:  { c: ["#7c3f58", "#f4a6c4", "#fff0f6"], an: "#c86d28", fk: "#692440", rays: true },
+  softPink:  { c: ["#7a2f52", "#ee8fb4", "#ffd9e6"], an: "#c86d28", fk: "#692440", rays: true },
   coralPink: { c: ["#6b182b", "#e65c84", "#ffc2d4"], an: "#f0b840", fk: "#4d0c1d", rays: true },
-  creamPink: { c: ["#8c6270", "#f7d4e0", "#fff7fa"], an: "#b05822", fk: "#7a3b52", rays: false },
+  creamPink: { c: ["#8a3f5e", "#eda0bb", "#ffd6e2"], an: "#b05822", fk: "#7a3b52", rays: false },
   magenta:   { c: ["#4a0836", "#b81d8c", "#f27ce5"], an: "#f5c048", fk: "#380328", rays: false, longStamens: true },
   raspberry: { c: ["#3d051c", "#961447", "#e05a8e"], an: "#ffd24c", fk: "#2b0212", rays: false, longStamens: true },
   budgreen:  { c: ["#2a6a26", "#4caa40", "#8ad870"], an: "#e0a020", fk: null, rays: false },

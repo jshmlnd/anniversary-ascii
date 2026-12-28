@@ -1,543 +1,385 @@
-import { createElement, useEffect, useRef } from "react";
-import { PHOTOS } from "../data/greeting.ts";
-import { clamp, computeReelStripPlan } from "../lib/bouquetMath.ts";
+import { useEffect, useRef, useState } from "react";
+import { cardAt, dragScale, GAP, layoutReel, MAX_ROWS, planLines, rowAt, TAPER, visibleCards, type ReelCard, type ReelLine } from "../lib/reelMath.ts";
+import PhotoViewer, { type Spot } from "./PhotoViewer.tsx";
 
-export { computeReelStripPlan };
+export type Photo = { src: string; caption?: string };
 
-export interface ReelGalleryProps {
-  images?: string[];
-  rows?: number;
-  rowHeight?: number;
-  rowGap?: number;
-  itemGap?: number;
-  maxAspect?: number;
-  minAspect?: number;
-  tilt?: number;
-  arch?: number;
-  speed?: number;
-  speedVariance?: number;
-  alternate?: boolean;
-  autoScroll?: number;
-  inertia?: number;
-  damping?: number;
-  dragSensitivity?: number;
-  wheelSensitivity?: number;
-  radius?: number;
-  grayscale?: number;
-  focusRadius?: number;
-  focusStrength?: number;
-  fade?: number;
-  dim?: number;
-  taper?: number;
-  brightness?: number;
-  paused?: boolean;
-  className?: string;
-}
-
-const VERTEX_SHADER = `
+const VERTEX = `
 attribute vec2 aPos;
 uniform vec2 uSize;
 varying vec2 vPos;
+void main() { vPos = aPos * 0.5 * uSize; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-void main() {
-  vPos = aPos * 0.5 * uSize;
-  gl_Position = vec4(aPos, 0.0, 1.0);
-}
-`;
-
-const FRAGMENT_SHADER = `
+// the same formulas as in lib/reelMath.ts, which finds the photo under a finger
+const FRAGMENT = `
 precision highp float;
-
-uniform sampler2D uAtlas;
-uniform vec2 uSize;
-uniform float uRows;
-uniform float uPitch;
-uniform float uRowHeight;
-uniform float uArch;
-uniform float uPlaneWidth;
-uniform float uLean;
-uniform float uReach;
-uniform float uEdge;
-uniform float uAt;
-uniform float uSpeed;
-uniform float uVariance;
-uniform float uAlternate;
-uniform float uDim;
-uniform float uTaper;
-uniform float uGray;
-uniform float uBright;
-uniform float uReveal;
-uniform float uFade;
-uniform vec2 uPointer;
-uniform float uFocusRadius;
-uniform float uFocusStrength;
-
+uniform sampler2D uSheet;
+uniform vec2 uSize, uSpan, uPointer, uSheetSize; // uSpan: length of each line, uSheetSize: both in row heights
+uniform float uRows, uPitch, uRowHeight, uArch, uTaper, uLines, uReveal, uTexel;
+uniform float uShift[${MAX_ROWS}];
+uniform vec4 uLent; // a photo that is out in the viewer: row, its middle, half its width, 1 if there is one
+uniform vec2 uLean; // cos, sin
 varying vec2 vPos;
 
-float scatter(float seed) {
-  float spun = sin(seed * 127.1 + 311.7) * 43758.5453;
-  return spun - floor(spun);
-}
-
 void main() {
-  float c = cos(uLean);
-  float s = sin(uLean);
-  vec2 q = vec2(vPos.x * c - vPos.y * s, vPos.x * s + vPos.y * c);
+  vec2 q = vec2(vPos.x * uLean.x - vPos.y * uLean.y, vPos.x * uLean.y + vPos.y * uLean.x);
+  float f = q.x / uSize.x, middle = (uRows - 1.0) * 0.5;
+  float up = q.y + f * f * uArch;
+  float row = floor(middle - up / uPitch + 0.5);
+  if (row < 0.0 || row > uRows - 1.0) { gl_FragColor = vec4(0.0); return; }
 
-  float f = q.x / max(uPlaneWidth, 1.0);
-  float sy = q.y - (0.25 - f * f) * uArch;
+  float away = abs(row - middle) / max(middle, 1.0), shrink = 1.0 - uTaper * away;
+  float band = uRowHeight * shrink, local = up + (row - middle) * uPitch;
+  float rim = 1.0 - smoothstep(band * 0.5 - 0.75, band * 0.5 + 0.25, abs(local));
+  if (rim < 0.002) { gl_FragColor = vec4(0.0); return; }
 
-  float middle = (uRows - 1.0) * 0.5;
-  float row = floor(middle - sy / uPitch + 0.5);
-  if (row < 0.0 || row > uRows - 1.0) {
-    gl_FragColor = vec4(0.0);
-    return;
+  float shift = 0.0;
+  for (int i = 0; i < ${MAX_ROWS}; i++) if (float(i) == row) shift = uShift[i];
+  float line = mod(row, uLines), span = line < 0.5 ? uSpan.x : uSpan.y;
+  float at = (q.x / shrink + shift) / uRowHeight;
+  at -= floor(at / span) * span;
+  float down = clamp(0.5 - local / band, uTexel, 1.0 - uTexel);
+  vec4 texel = texture2D(uSheet, vec2(at, line * (uSheetSize.y - 1.0) + down) / uSheetSize);
+  if (uLent.w > 0.5 && row == uLent.x && abs(at - uLent.y) < uLent.z) texel = vec4(0.0);
+
+  // a soft lamp hangs in the middle, and comes along with the pointer: full color in it, quieter around it
+  float lit = 1.0 - smoothstep(0.25, 1.0, length(vPos - uPointer) / (0.62 * max(uSize.x, 0.7 * uSize.y)));
+  vec3 base = texel.rgb / max(texel.a, 0.0025);
+  float gray = dot(base, vec3(0.2126, 0.7152, 0.0722));
+  vec3 tone = mix(mix(base, vec3(gray), 0.4) * 0.62, base * 1.06, lit);
+
+  vec2 rest = 0.5 * uSize - abs(vPos); // how far the frame's edges are
+  float wash = smoothstep(0.0, 0.16 * uSize.x, rest.x) * smoothstep(8.0, 0.15 * uSize.y, rest.y);
+  float veil = texel.a * rim * wash * uReveal;
+  gl_FragColor = vec4(min(tone, 1.0) * veil, veil);
+}`;
+
+const DRIFT = 22; // px a second
+const FLICK = 0.93; // how much of a flick is left after 1/60 s
+const HOLD = 0.45; // how quickly the reel catches up with a finger, per 1/60 s
+const TAP = 8; // px a finger may move and still tap
+// neighbours go opposite ways; rows with the same photos keep one pace, so they stay half a turn apart and a photo never meets itself
+const paceOf = (row: number) => (row % 2 ? -0.86 : 1);
+
+type Loaded = { image: CanvasImageSource; width: number; height: number };
+
+/** A photo, made small away from the page's own work: some are 12 megapixels. Null if it can't be loaded. */
+async function load(src: string, high: number): Promise<Loaded | null> {
+  const photo = new Image();
+  photo.src = src;
+  try {
+    await photo.decode();
+  } catch {
+    return null;
   }
-
-  float reach = max(middle, 1.0);
-  float away = abs(row - middle) / reach;
-  float shrink = max(1.0 - uTaper * away, 0.05);
-  float band = uRowHeight * shrink;
-
-  float local = sy + (row - middle) * uPitch;
-  float lip = band * 0.5;
-  float rim = 1.0 - smoothstep(lip - 0.75, lip + 0.25, abs(local));
-  if (rim < 0.002) {
-    gl_FragColor = vec4(0.0);
-    return;
-  }
-
-  float swing = (scatter(row + 17.0) * 2.0 - 1.0) * uVariance;
-  float flip = (uAlternate > 0.5 && mod(row, 2.0) > 0.5) ? -1.0 : 1.0;
-  float pace = (1.0 + swing) * flip;
-
-  float ux = q.x / shrink;
-  float u = fract((ux + uAt * uSpeed * pace) / max(uReach, 1.0) + scatter(row + 3.0));
-  float v = clamp(1.0 - (local / band + 0.5), uEdge, 1.0 - uEdge);
-
-  vec4 texel = texture2D(uAtlas, vec2(u, v));
-  float mass = texel.a;
-  vec3 base = texel.rgb / max(mass, 0.0025);
-  float lum = dot(base, vec3(0.2126, 0.7152, 0.0722));
-
-  float glow = 0.0;
-  if (uFocusStrength > 0.001 && uFocusRadius > 0.001) {
-    float span = length(vPos - uPointer) / uFocusRadius;
-    glow = uFocusStrength * (1.0 - smoothstep(0.35, 1.0, span));
-  }
-
-  float drain = clamp(uGray * (1.0 - glow), 0.0, 1.0);
-  vec3 tone = mix(base, vec3(lum), drain) * uBright * (1.0 + glow * 0.28);
-
-  float wash = 1.0;
-  if (uFade > 0.001) {
-    float edge = abs(vPos.x) / max(uSize.x * 0.5, 1.0);
-    wash = 1.0 - smoothstep(1.0 - uFade * 2.0, 1.0, edge);
-  }
-
-  float veil = mass * rim * wash * uReveal * (1.0 - uDim * away);
-  gl_FragColor = vec4(tone * veil, veil);
-}
-`;
-
-function drawRoundedImage(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.save();
-  ctx.beginPath();
-  const rad = Math.min(r, w * 0.5, h * 0.5);
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(x, y, w, h, rad);
-  } else {
-    ctx.rect(x, y, w, h);
-  }
-  ctx.clip();
-  const aspect = (img.naturalWidth || 600) / (img.naturalHeight || 420);
-  let drawW = w;
-  let drawH = w / aspect;
-  if (drawH < h) {
-    drawH = h;
-    drawW = h * aspect;
-  }
-  ctx.drawImage(img, x + (w - drawW) * 0.5, y + (h - drawH) * 0.5, drawW, drawH);
-  ctx.restore();
+  const { naturalWidth: width, naturalHeight: height } = photo;
+  const by = Math.min(1, (1.6 * high) / Math.min(width, height)); // enough to fill a card, also after a phone is turned
+  const image = await createImageBitmap(photo, { resizeWidth: Math.round(width * by), resizeHeight: Math.round(height * by), resizeQuality: "high" }).catch(() => photo);
+  return { image, width, height };
 }
 
-export default function ReelGallery({
-  images = PHOTOS.map((p) => p.src),
-  rows = 5,
-  rowHeight = 118,
-  rowGap = 20,
-  itemGap = 16,
-  maxAspect = 2,
-  minAspect = 0.65,
-  tilt = 7,
-  arch = 48,
-  speed = 1,
-  speedVariance = 0.55,
-  alternate = true,
-  autoScroll = 26,
-  inertia = 0.92,
-  damping = 0.1,
-  dragSensitivity = 1.6,
-  wheelSensitivity = 1,
-  radius = 12,
-  grayscale = 0.42,
-  focusRadius = 240,
-  focusStrength = 0.92,
-  fade = 0.12,
-  dim = 0.32,
-  taper = 0.12,
-  brightness = 1.04,
-  paused = false,
-  className = "",
-}: ReelGalleryProps) {
+/** Both lines of photos on one picture, `high` px per row. */
+function drawSheet(photos: (Loaded | null)[], lines: ReelLine[], high: number, widest: number) {
+  const longest = Math.max(...lines.map((line) => line.span));
+  const unit = Math.floor(Math.min(high, widest / longest));
+  const sheet = document.createElement("canvas");
+  sheet.width = Math.ceil(longest * unit);
+  sheet.height = lines.length * unit + (lines.length - 1) * 4; // 4 px between them, so they never bleed into each other
+  const pen = sheet.getContext("2d");
+  if (!pen) return null;
+  pen.imageSmoothingQuality = "high";
+  lines.forEach((line, i) => {
+    for (const { index, left, width } of line.cards) {
+      const photo = photos[index]!;
+      const x = left * unit, y = i * (unit + 4), w = width * unit;
+      const by = Math.max(w / photo.width, unit / photo.height), pw = photo.width * by, ph = photo.height * by;
+      pen.save();
+      pen.beginPath();
+      if (pen.roundRect) pen.roundRect(x, y, w, unit, 0.07 * unit);
+      else pen.rect(x, y, w, unit);
+      pen.clip();
+      pen.drawImage(photo.image, x + (w - pw) / 2, y + (unit - ph) / 2, pw, ph);
+      pen.strokeStyle = "rgba(255, 235, 242, 0.22)"; // keeps the night photos apart from the night behind them
+      pen.lineWidth = Math.max(2, unit / 110);
+      pen.stroke();
+      pen.restore();
+    }
+  });
+  return { sheet, unit };
+}
+
+/** Tilted rows of photos that drift by. Drag them sideways, or tap one to take it out. */
+export default function ReelGallery({ photos }: { photos: Photo[] }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+  const [near, setNear] = useState(false);
+  const [restored, setRestored] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const openRef = useRef(false); // the reel stands still while a photo is out
+  const lent = useRef<ReelCard | null>(null); // its place stays empty until it is back
+  const cardsRef = useRef<() => ReelCard[]>(() => []);
+
+  const take = (card: ReelCard | null) => {
+    if (openRef.current) return;
+    openRef.current = true;
+    lent.current = card;
+    setOpen(card?.index ?? 0);
+  };
+
+  /** Where a photo is in the window, if it is in the reel right now: the one that is out, or the one closest to the middle. */
+  const spotOf = (index: number): Spot | null => {
+    const box = wrapRef.current?.getBoundingClientRect();
+    const same = cardsRef.current().filter((card) => card.index === index);
+    const was = lent.current;
+    const card = (was?.index === index && same.find((c) => c.row === was.row && Math.abs(c.x - was.x) < 2)) || nearest(same);
+    if (!box || !card) return null;
+    lent.current = card;
+    return { x: box.x + box.width / 2 + card.x, y: box.y + box.height / 2 + card.y, width: card.width, height: card.height, turn: card.angle, radius: 0.07 * card.height };
+  };
+
+  // nothing is loaded until she is within three screens, or it would freeze the bouquet in the middle of its bloom
+  useEffect(() => {
+    const wrap = wrapRef.current!;
+    const seen = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { root: wrap.closest(".story"), rootMargin: "300% 0px" });
+    seen.observe(wrap);
+    return () => seen.disconnect();
+  }, []);
 
   useEffect(() => {
-    const wrap = wrapRef.current;
-    const cv = canvasRef.current;
-    if (!wrap || !cv) return;
+    if (!near) return;
+    const wrap = wrapRef.current, canvas = canvasRef.current;
+    const gl = canvas?.getContext("webgl", { antialias: false, depth: false });
+    if (!wrap || !canvas || !gl) return; // no WebGL: the button still opens the photos
 
-    const gl = cv.getContext("webgl", {
-      antialias: false,
-      alpha: true,
-      depth: false,
-      stencil: false,
-      premultipliedAlpha: true,
-    });
-    if (!gl) return;
+    const stop = new AbortController(), { signal } = stop;
+    canvas.addEventListener("webglcontextlost", (e) => e.preventDefault(), { signal });
+    canvas.addEventListener("webglcontextrestored", () => setRestored((n) => n + 1), { signal });
 
-    function compile(type: number, src: string) {
-      const sh = gl!.createShader(type)!;
-      gl!.shaderSource(sh, src);
-      gl!.compileShader(sh);
-      if (!gl!.getShaderParameter(sh, gl!.COMPILE_STATUS)) {
-        throw new Error(gl!.getShaderInfoLog(sh) || "ReelGallery shader compile error");
-      }
-      return sh;
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+      const shader = gl.createShader(type);
+      if (!shader) return () => stop.abort(); // context lost right now
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
     }
-
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (!gl.isContextLost()) console.error(gl.getProgramInfoLog(program));
+      return () => stop.abort();
+    }
+    gl.useProgram(program);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(prog, "aPos");
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-    const tex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const pos = gl.getAttribLocation(program, "aPos");
+    gl.enableVertexAttribArray(pos);
+    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const at = Object.fromEntries(["uSize", "uSpan", "uPointer", "uSheetSize", "uRows", "uPitch", "uRowHeight", "uArch", "uTaper", "uLines", "uReveal", "uTexel", "uShift", "uLent", "uLean"].map((name) => [name, gl.getUniformLocation(program, name)]));
 
-    const U = (name: string) => gl.getUniformLocation(prog, name);
-    gl.uniform1i(U("uAtlas"), 0);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ratioNow = () => Math.min(2, devicePixelRatio || 1);
+    let layout = layoutReel(wrap.clientWidth || innerWidth, wrap.clientHeight || innerHeight);
+    let loaded: (Loaded | null)[] = [];
+    let lines: ReelLine[] = [];
+    let drawnAt = 0; // px per row on the sheet
 
-    let sizeW = Math.max(1, wrap.clientWidth || window.innerWidth);
-    let sizeH = Math.max(1, wrap.clientHeight || window.innerHeight);
-    let loadedImages: HTMLImageElement[] = [];
-    let stripSpan = 1024;
-    let stripEdge = 0.005;
-    let atlasScale = 1;
-    let hasAtlas = false;
-
-    const rebuildAtlas = () => {
-      if (!loadedImages.length) return;
-      const dpr = clamp(window.devicePixelRatio || 1, 1, 1.5);
-      const safeRows = clamp(Math.round(rows), 1, 24);
-      const safeRowH = Math.max(24, rowHeight);
-      const radAngle = (Math.abs(tilt) * Math.PI) / 180;
-      const planeW = Math.max(
-        320,
-        Math.round(sizeW / Math.max(Math.cos(radAngle), 0.25) + Math.tan(radAngle) * safeRowH * safeRows + safeRowH * maxAspect)
-      );
-      const stripH = Math.max(32, 32 * Math.ceil(safeRowH / 32));
-      const targetSpan = Math.max(512, 512 * Math.ceil(((planeW * stripH) / safeRowH) / 512));
-      atlasScale = safeRowH / stripH;
-
-      const aspects = loadedImages.map((img) => (img.naturalWidth || 600) / (img.naturalHeight || 420));
-      const plan = computeReelStripPlan(aspects, stripH, targetSpan, itemGap, minAspect, maxAspect);
-      if (!plan.items.length) return;
-
-      const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
-      const rawCanvasW = Math.max(2, Math.round(plan.totalSpan * dpr));
-      const scaleFit = rawCanvasW > maxTexSize ? maxTexSize / rawCanvasW : 1;
-      const effDpr = dpr * scaleFit;
-
-      const stripCanvas = document.createElement("canvas");
-      stripCanvas.width = Math.max(2, Math.round(plan.totalSpan * effDpr));
-      stripCanvas.height = Math.max(2, Math.round(stripH * effDpr));
-      const ctx = stripCanvas.getContext("2d");
-      if (!ctx) return;
-
-      ctx.scale(effDpr, effDpr);
-      let x = 0;
-      for (const item of plan.items) {
-        drawRoundedImage(ctx, loadedImages[item.index], x, 0, item.width, stripH, radius);
-        x += item.width + itemGap;
-      }
-
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stripCanvas);
-      stripSpan = plan.totalSpan;
-      stripEdge = 0.5 / stripCanvas.height;
-      hasAtlas = true;
+    const makeSheet = () => {
+      const high = Math.round(layout.rowHeight * ratioNow());
+      // a phone's toolbars change the height a little all the time; that is not worth a new sheet
+      if (!lines.length || (drawnAt && Math.abs(high / drawnAt - 1) < 0.2)) return;
+      const made = drawSheet(loaded, lines, high, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      if (!made) return;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, made.sheet);
+      gl.uniform2f(at.uSheetSize, made.sheet.width / made.unit, made.sheet.height / made.unit);
+      gl.uniform2f(at.uSpan, lines[0].span, (lines[1] ?? lines[0]).span);
+      gl.uniform1f(at.uLines, lines.length);
+      gl.uniform1f(at.uTexel, 0.5 / made.unit);
+      drawnAt = high;
+    };
+    const measure = () => {
+      layout = layoutReel(wrap.clientWidth || innerWidth, wrap.clientHeight || innerHeight);
+      canvas.width = Math.round(layout.width * ratioNow());
+      canvas.height = Math.round(layout.height * ratioNow());
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(at.uSize, layout.width, layout.height);
+      gl.uniform2f(at.uLean, Math.cos(layout.lean), Math.sin(layout.lean));
+      gl.uniform1f(at.uRows, layout.rows);
+      gl.uniform1f(at.uPitch, layout.pitch);
+      gl.uniform1f(at.uRowHeight, layout.rowHeight);
+      gl.uniform1f(at.uArch, layout.arch);
+      gl.uniform1f(at.uTaper, TAPER);
+      makeSheet();
     };
 
-    const updateViewport = () => {
-      const dpr = clamp(window.devicePixelRatio || 1, 1, 1.5);
-      sizeW = Math.max(1, wrap.clientWidth || window.innerWidth);
-      sizeH = Math.max(1, wrap.clientHeight || window.innerHeight);
-      cv.width = Math.max(1, Math.round(sizeW * dpr));
-      cv.height = Math.max(1, Math.round(sizeH * dpr));
-      gl.viewport(0, 0, cv.width, cv.height);
-    };
-
-    updateViewport();
-
-    let alive = true;
-    const urls = images.length > 0 ? images : PHOTOS.map((p) => p.src);
-    let remaining = urls.length;
-    const collected: HTMLImageElement[] = [];
-
-    urls.forEach((src) => {
-      const img = new Image();
-      if (/^https?:/i.test(src)) img.crossOrigin = "anonymous";
-      const done = () => {
-        if (img.naturalWidth > 0) collected.push(img);
-        remaining -= 1;
-        if (remaining === 0 && alive) {
-          loadedImages = collected;
-          rebuildAtlas();
-        }
-      };
-      img.onload = done;
-      img.onerror = done;
-      img.src = src;
+    void Promise.all(photos.map(({ src }) => load(src, layout.rowHeight * ratioNow()))).then((all) => {
+      if (signal.aborted) return;
+      loaded = all;
+      lines = planLines(all.map((photo) => photo && photo.width / photo.height));
+      makeSheet();
     });
 
-    const motion = { at: 0, aim: 0, push: 0, held: false };
-    const pointer = { x: 1e5, y: 1e5, live: false };
-    const smoothPtr = { x: 1e5, y: 1e5 };
-    let reveal = 0;
-    let reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // the drift, and what a finger adds to it
+    const motion = { at: 0, aim: 0, push: 0, breeze: 1 };
+    const lamp = { x: 0, y: 0, toX: 0, toY: 0 };
+    let reveal = reduce ? 1 : 0;
+    let finger: { id: number; x: number; y: number; far: number; row: number; time: number } | null = null;
 
-    const nudge = (deltaAim: number, deltaPush: number) => {
-      motion.aim += deltaAim;
-      motion.push = deltaPush;
+    const shiftOf = (row: number) => {
+      const span = (lines[row % lines.length]?.span ?? 1) * layout.rowHeight;
+      const arriving = (1 - reveal) ** 2 * 160 * (row % 2 ? 1 : -1); // rows slide in from both sides, once
+      return row * 0.25 * span + motion.at * paceOf(row) + arriving;
     };
+    cardsRef.current = () => visibleCards(layout, lines, Array.from({ length: layout.rows }, (_, row) => shiftOf(row)));
 
-    const onWheel = (e: WheelEvent) => {
+    let dragged = false;
+    const placeOf = (e: MouseEvent) => {
+      const box = wrap.getBoundingClientRect();
+      return { x: e.clientX - box.x - box.width / 2, y: e.clientY - box.y - box.height / 2 };
+    };
+    wrap.addEventListener("pointerdown", (e) => {
+      if (e.button || finger) return;
+      const { x, y } = placeOf(e);
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, row: rowAt(layout, x, y), time: e.timeStamp };
+      motion.push = 0;
+      motion.aim = motion.at;
+    }, { signal });
+    wrap.addEventListener("pointermove", (e) => {
+      const { x, y } = placeOf(e);
+      lamp.toX = x;
+      lamp.toY = y;
+      if (finger?.id !== e.pointerId) {
+        if (e.pointerType === "mouse") wrap.style.cursor = "zoom-in";
+        return;
+      }
+      const dx = e.clientX - finger.x;
+      finger.far = Math.max(finger.far, Math.hypot(dx, e.clientY - finger.y));
+      if (finger.far <= TAP) return;
+      if (!wrap.hasPointerCapture(e.pointerId)) {
+        wrap.setPointerCapture(e.pointerId);
+        wrap.style.cursor = "grabbing";
+      }
+      // the row under the finger keeps up with it exactly; the others go at their own pace
+      const moved = (-dx * dragScale(layout, finger.row)) / paceOf(finger.row);
+      motion.aim += moved;
+      const gone = Math.max(1, e.timeStamp - finger.time) / (1000 / 60);
+      motion.push = 0.6 * motion.push + 0.4 * (moved / gone);
+      finger.x = e.clientX;
+      finger.time = e.timeStamp;
+    }, { signal });
+    wrap.addEventListener("pointerup", (e) => {
+      if (finger?.id !== e.pointerId) return;
+      const { far, time } = finger;
+      finger = null;
+      wrap.style.cursor = "";
+      if (e.timeStamp - time > 80 || reduce) motion.push = 0; // it was held still before letting go
+      dragged = far > TAP;
+    }, { signal });
+    // opened by the click, not when the finger lifts: the click would then land on the open viewer and close it
+    wrap.addEventListener("click", (e) => {
+      if (dragged) return;
+      const { x, y } = placeOf(e);
+      const card = cardAt(cardsRef.current(), x, y);
+      if (card) take(card);
+    }, { signal });
+    wrap.addEventListener("pointercancel", () => { // an up or down swipe: that one moves the story
+      finger = null;
+      motion.push = 0;
+    }, { signal });
+    wrap.addEventListener("pointerleave", () => {
+      lamp.toX = lamp.toY = 0;
+    }, { signal });
+    wrap.addEventListener("wheel", (e) => {
       // up/down belongs to the story; only a sideways gesture moves the reel
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
-      nudge(e.deltaX * wheelSensitivity, 0.15 * e.deltaX * wheelSensitivity);
-    };
+      motion.aim += e.deltaX;
+    }, { signal, passive: false });
 
-    let activePointerId = -1;
-    let lastX = 0;
-    let lastY = 0;
-    // (wheel: only sideways gestures move the reel, see onWheel)
-
-    const onPointerDown = (e: PointerEvent) => {
-      activePointerId = e.pointerId;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      motion.held = true;
-      motion.push = 0;
-      wrap.setPointerCapture?.(e.pointerId);
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = wrap.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left - 0.5 * rect.width;
-      pointer.y = 0.5 * rect.height - (e.clientY - rect.top);
-      pointer.live = true;
-      if (e.pointerId !== activePointerId) return;
-      // sideways only: up/down drags belong to the story
-      const delta = (lastX - e.clientX) * dragSensitivity;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      motion.aim += delta;
-      motion.push = 0.25 * delta;
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (e.pointerId === activePointerId) {
-        activePointerId = -1;
-        motion.held = false;
-        if (wrap.hasPointerCapture?.(e.pointerId)) {
-          wrap.releasePointerCapture(e.pointerId);
-        }
-      }
-    };
-
-    const onPointerLeave = () => {
-      pointer.live = false;
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        nudge(60, 9);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        nudge(-60, -9);
-      }
-    };
-
-    const onResize = () => {
-      updateViewport();
-      rebuildAtlas();
-    };
-
-    wrap.addEventListener("wheel", onWheel, { passive: false });
-    wrap.addEventListener("pointerdown", onPointerDown);
-    wrap.addEventListener("pointermove", onPointerMove);
-    wrap.addEventListener("pointerup", onPointerUp);
-    wrap.addEventListener("pointercancel", onPointerUp);
-    wrap.addEventListener("pointerleave", onPointerLeave);
-    wrap.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", onResize);
-
-    let rafId = 0;
-    let lastTs: number | null = null;
-
-    const tick = (ts: number) => {
-      if (lastTs === null) lastTs = ts;
-      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
-      lastTs = ts;
-
-      if (hasAtlas) {
-        const frames = 60 * dt;
-        if (!motion.held) {
+    let frame = 0, last = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const step = last ? Math.min(0.05, (now - last) / 1000) : 0, frames = 60 * step;
+      last = now;
+      if (!drawnAt) return;
+      if (!openRef.current) {
+        reveal += (1 - reveal) * Math.min(1, 3.2 * step);
+        if (!finger) {
           motion.aim += motion.push * frames;
-          motion.push *= Math.pow(clamp(inertia, 0, 0.995), frames);
-          if (Math.abs(motion.push) < 0.4) motion.push = 0;
+          motion.push *= FLICK ** frames;
         }
-        if (!pausedRef.current && !reducedMotion) {
-          motion.aim += autoScroll * dt;
-        }
-        const dampRate = motion.held ? 0.3 : clamp(damping, 0.01, 1);
-        motion.at += (motion.aim - motion.at) * (1 - Math.pow(1 - dampRate, frames));
-
-        reveal += (1 - reveal) * Math.min(3.2 * dt, 1);
-        const targetPx = pointer.live ? pointer.x : 1e5;
-        const targetPy = pointer.live ? pointer.y : 1e5;
-        smoothPtr.x += (targetPx - smoothPtr.x) * Math.min(9 * dt, 1);
-        smoothPtr.y += (targetPy - smoothPtr.y) * Math.min(9 * dt, 1);
-
-        const safeRows = clamp(Math.round(rows), 1, 24);
-        const safeRowH = Math.max(24, rowHeight);
-        const radAngle = (Math.abs(tilt) * Math.PI) / 180;
-        const planeW = Math.max(
-          320,
-          Math.round(sizeW / Math.max(Math.cos(radAngle), 0.25) + Math.tan(radAngle) * safeRowH * safeRows + safeRowH * maxAspect)
-        );
-
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.uniform2f(U("uSize"), sizeW, sizeH);
-        gl.uniform1f(U("uRows"), safeRows);
-        gl.uniform1f(U("uPitch"), safeRowH + rowGap);
-        gl.uniform1f(U("uRowHeight"), safeRowH);
-        gl.uniform1f(U("uArch"), arch);
-        gl.uniform1f(U("uPlaneWidth"), planeW);
-        gl.uniform1f(U("uLean"), (tilt * Math.PI) / 180);
-        gl.uniform1f(U("uReach"), Math.max(stripSpan * atlasScale, 1));
-        gl.uniform1f(U("uEdge"), stripEdge);
-        gl.uniform1f(U("uAt"), motion.at);
-        gl.uniform1f(U("uSpeed"), speed);
-        gl.uniform1f(U("uVariance"), speedVariance);
-        gl.uniform1f(U("uAlternate"), alternate ? 1 : 0);
-        gl.uniform1f(U("uDim"), clamp(dim, 0, 1));
-        gl.uniform1f(U("uTaper"), clamp(taper, 0, 1));
-        gl.uniform1f(U("uGray"), clamp(grayscale, 0, 1));
-        gl.uniform1f(U("uBright"), brightness);
-        gl.uniform1f(U("uReveal"), reveal);
-        gl.uniform1f(U("uFade"), clamp(fade, 0, 0.5));
-        gl.uniform2f(U("uPointer"), smoothPtr.x, smoothPtr.y);
-        gl.uniform1f(U("uFocusRadius"), focusRadius);
-        gl.uniform1f(U("uFocusStrength"), clamp(focusStrength, 0, 1));
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        motion.breeze += ((finger ? 0 : 1) - motion.breeze) * Math.min(1, 4 * step); // picks up again gently
+        if (!reduce) motion.aim += DRIFT * motion.breeze * step;
+        motion.at += (motion.aim - motion.at) * (1 - (1 - HOLD) ** frames);
       }
+      lamp.x += (lamp.toX - lamp.x) * Math.min(1, 6 * step);
+      lamp.y += (lamp.toY - lamp.y) * Math.min(1, 6 * step);
 
-      rafId = requestAnimationFrame(tick);
+      const out = lent.current;
+      gl.uniform1fv(at.uShift, Array.from({ length: MAX_ROWS }, (_, row) => {
+        // wrapped here: a phone's shader loses precision with large numbers
+        const span = lines[row % lines.length].span * layout.rowHeight, shift = shiftOf(row);
+        return shift - Math.floor(shift / span) * span;
+      }));
+      gl.uniform2f(at.uPointer, lamp.x, -lamp.y);
+      gl.uniform1f(at.uReveal, reveal);
+      gl.uniform4f(at.uLent, out?.row ?? 0, (out?.strip ?? 0) / layout.rowHeight, out ? out.width / out.height / 2 + GAP / 4 : 0, out ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(wrap);
+    measure();
+    // it rests while she is on another page
+    const seen = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
+    });
+    seen.observe(wrap);
 
     return () => {
-      alive = false;
-      cancelAnimationFrame(rafId);
-      wrap.removeEventListener("wheel", onWheel);
-      wrap.removeEventListener("pointerdown", onPointerDown);
-      wrap.removeEventListener("pointermove", onPointerMove);
-      wrap.removeEventListener("pointerup", onPointerUp);
-      wrap.removeEventListener("pointercancel", onPointerUp);
-      wrap.removeEventListener("pointerleave", onPointerLeave);
-      wrap.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", onResize);
-      gl.deleteTexture(tex);
-      gl.deleteBuffer(buf);
-      gl.deleteProgram(prog);
+      stop.abort();
+      sizes.disconnect();
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+      gl.deleteTexture(texture);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
     };
-  }, [
-    images,
-    rows,
-    rowHeight,
-    rowGap,
-    itemGap,
-    maxAspect,
-    minAspect,
-    tilt,
-    arch,
-    speed,
-    speedVariance,
-    alternate,
-    autoScroll,
-    inertia,
-    damping,
-    dragSensitivity,
-    wheelSensitivity,
-    radius,
-    grayscale,
-    focusRadius,
-    focusStrength,
-    fade,
-    dim,
-    taper,
-    brightness,
-  ]);
+  }, [photos, near, restored]);
 
-  return createElement(
-    "div",
-    {
-      ref: wrapRef,
-      tabIndex: 0,
-      className: `reel-gallery ${className}`.trim(),
-      "aria-label": "Interactive tilted reel gallery of anniversary memories. Drag, scroll, or use Left and Right arrow keys.",
-    },
-    createElement("canvas", { ref: canvasRef, className: "reel-gallery-canvas" })
+  return (
+    <>
+      <div ref={wrapRef} className="reel-gallery" aria-hidden="true">
+        <canvas ref={canvasRef} className="reel-gallery-canvas" />
+      </div>
+      <button type="button" className="reel-hint" aria-haspopup="dialog" onClick={() => take(nearest(cardsRef.current()))}>
+        tap a photo to open it
+      </button>
+      {open !== null && (
+        <PhotoViewer
+          photos={photos}
+          start={open}
+          spotOf={spotOf}
+          onClosed={() => {
+            lent.current = null;
+            openRef.current = false;
+            setOpen(null);
+          }}
+        />
+      )}
+    </>
   );
+}
+
+/** The one closest to the middle. */
+function nearest(cards: ReelCard[]): ReelCard | null {
+  return cards.reduce<ReelCard | null>((best, card) => (!best || Math.hypot(card.x, card.y) < Math.hypot(best.x, best.y) ? card : best), null);
 }

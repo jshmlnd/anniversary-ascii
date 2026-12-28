@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import AsciiBouquet from "./components/AsciiBouquet.tsx";
 import Particles from "./components/Particles.tsx";
+import Stardust from "./components/Stardust.tsx";
 import ReelGallery from "./components/ReelGallery.tsx";
+import { ClosingPage, NotePage } from "./components/Lettering.tsx";
 import { GREETING, NOTE_HIGHLIGHTS, NOTE_PARTS, PHOTOS } from "./data/greeting.ts";
 import "./App.css";
-import { MoveUp } from "lucide-react";
-
-type SoundState = "on" | "muted" | "blocked";
-const LARGE_SCREEN_QUERY = "(min-width: 1024px)";
-// module constant: a new array each render would make the reel rebuild on every scroll
-const REEL_IMAGES = PHOTOS.map((p) => p.src);
 
 // one star per month, on an arch from left to right
 const STARS = Array.from({ length: 12 }, (_, i) => {
@@ -17,86 +13,10 @@ const STARS = Array.from({ length: 12 }, (_, i) => {
   return { left: `${50 + 50 * Math.cos(a)}%`, bottom: `${100 * Math.sin(a)}%`, animationDelay: `${300 + i * 180}ms` };
 });
 
-function TextTypeNote({
-  before,
-  highlight,
-  after,
-  signature,
-}: {
-  before: string;
-  highlight: string;
-  after: string;
-  signature?: string;
-}) {
-  const [typedCount, setTypedCount] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const noteRef = useRef<HTMLParagraphElement | null>(null);
-  const segments = [before, highlight, after].map((segment) => Array.from(segment));
-  const total = segments.reduce((count, segment) => count + segment.length, 0);
-  const shownCount = reducedMotion ? total : typedCount;
-
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(preference.matches);
-    update();
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    const note = noteRef.current;
-    if (!note) return;
-    if (!("IntersectionObserver" in window)) {
-      setIsVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsVisible(true);
-        observer.disconnect();
-      }
-    }, { threshold: 0.1 });
-    observer.observe(note);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!isVisible || reducedMotion || typedCount >= total) return;
-    const timeout = window.setTimeout(() => setTypedCount((count) => count + 1), 32);
-    return () => window.clearTimeout(timeout);
-  }, [isVisible, reducedMotion, total, typedCount]);
-
-  let remaining = shownCount;
-  const typedSegments = segments.map((segment, index) => {
-    const count = Math.min(segment.length, remaining);
-    remaining -= count;
-    const text = segment.slice(0, count).join("");
-    return index === 1 ? <em key={index}>{text}</em> : text;
-  });
-  const complete = shownCount >= total;
-
-  return (
-    <>
-      <p ref={noteRef}>
-        <span className="text-type-sr">{before + highlight + after}</span>
-        <span aria-hidden="true">
-          {typedSegments}
-          {isVisible && !reducedMotion && !complete && <span className="text-type-cursor">|</span>}
-        </span>
-      </p>
-      {signature && complete && <p className="signature">{signature}</p>}
-    </>
-  );
-}
-
 export default function App() {
   const [opened, setOpened] = useState(false);
   const [run, setRun] = useState(0);
-  const [page, setPage] = useState(0); // 0 is the cover
-  const [isLargeScreen, setIsLargeScreen] = useState(() => window.matchMedia(LARGE_SCREEN_QUERY).matches);
-  const [soundState, setSoundState] = useState<SoundState>("blocked");
+  const [{ page, dir }, setPlace] = useState({ page: 0, dir: 1 }); // 0 is the cover; dir is the way she is going
   const pageCount = NOTE_PARTS.length + 3; // bloom, the notes, one photo reel, closing
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -105,30 +25,11 @@ export default function App() {
   const coverRef = useRef<HTMLButtonElement | null>(null);
   const bloomRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    const media = window.matchMedia(LARGE_SCREEN_QUERY);
-    const update = () => setIsLargeScreen(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  const playMusic = useCallback(async (fromStart = false) => {
+  const playMusic = useCallback(() => {
     const bgm = audioRef.current;
     if (!bgm) return;
     bgm.volume = 0.02;
-    if (fromStart) {
-      try {
-        bgm.currentTime = 0;
-      } catch {
-        // ignore seek errors before metadata loads
-      }
-    }
-    try {
-      await bgm.play();
-      setSoundState(bgm.muted ? "muted" : "on");
-    } catch {
-      setSoundState("blocked");
-    }
+    bgm.play().catch(() => {}); // refused or not loaded: her next tap tries again
   }, []);
 
   const toBloom = useCallback(() => {
@@ -147,11 +48,6 @@ export default function App() {
       return;
     }
     setOpened(true);
-    const bgm = audioRef.current;
-    if (bgm) {
-      bgm.muted = false;
-      void playMusic(true);
-    }
   };
 
   const handleReadAgain = () => {
@@ -159,18 +55,6 @@ export default function App() {
     coverRef.current?.focus({ preventScroll: true });
     setRun((n) => n + 1);
   };
-
-  const handleToggleSound = useCallback(() => {
-    const bgm = audioRef.current;
-    if (!bgm) return;
-    if (soundState === "blocked" || bgm.paused) {
-      bgm.muted = false;
-      void playMusic(false);
-      return;
-    }
-    bgm.muted = !bgm.muted;
-    setSoundState(bgm.muted ? "muted" : "on");
-  }, [soundState, playMusic]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -183,7 +67,7 @@ export default function App() {
         }
       } else if (resumeOnReturnRef.current) {
         resumeOnReturnRef.current = false;
-        if (!bgm.muted) void playMusic(false);
+        playMusic();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -195,6 +79,7 @@ export default function App() {
       <audio ref={audioRef} src="/music.mp3" loop preload="auto" />
 
       <div className="sky">
+        <Stardust />
         <Particles
           particleColors={["#ec4899", "#f43f5e", "#ef4444"]}
           particleCount={420}
@@ -216,11 +101,16 @@ export default function App() {
         className="story"
         ref={storyRef}
         tabIndex={0}
+        onClick={() => {
+          // the tap on the cover starts the song; once it has played, a pause is her own choice
+          if (audioRef.current?.currentTime === 0) playMusic();
+        }}
         onScroll={(e) => {
           // the last screen that has reached mid-view; note screens can be taller than the view
           const { scrollTop, clientHeight, children } = e.currentTarget;
           const mid = scrollTop + clientHeight / 2;
-          setPage(Array.from(children).filter((el) => (el as HTMLElement).offsetTop <= mid).length - 1);
+          const now = Array.from(children).filter((el) => (el as HTMLElement).offsetTop <= mid).length - 1;
+          setPlace((was) => (was.page === now ? was : { page: now, dir: Math.sign(now - was.page) }));
         }}
       >
         <button
@@ -248,66 +138,29 @@ export default function App() {
               <AsciiBouquet run={run} />
             </section>
 
-            {NOTE_PARTS.map((part, i) => {
-              const [before, after] = part.split(NOTE_HIGHLIGHTS[i]);
-              return (
-                <section className="screen note" key={i}>
-                  <TextTypeNote
-                    before={before}
-                    highlight={NOTE_HIGHLIGHTS[i]}
-                    after={after ?? ""}
-                    signature={i === NOTE_PARTS.length - 1 ? GREETING.signature : undefined}
-                  />
-                </section>
-              );
-            })}
+            {NOTE_PARTS.map((part, i) => (
+              <NotePage key={i} text={part} highlight={NOTE_HIGHLIGHTS[i]} signature={i === NOTE_PARTS.length - 1 ? GREETING.signature : undefined} />
+            ))}
 
             <section className="screen photo-gallery" aria-label="Photos of Steffi and Dodong">
-              <ReelGallery images={REEL_IMAGES} rows={isLargeScreen ? 3 : 4} rowHeight={isLargeScreen ? 220 : 170} />
+              <ReelGallery photos={PHOTOS} />
             </section>
 
-            <section className="screen closing">
-              <h2>{GREETING.closing}</h2>
+            <ClosingPage names={GREETING.closing}>
               <button type="button" className="again" onClick={handleReadAgain}>
                 {GREETING.again}
               </button>
-            </section>
+            </ClosingPage>
           </>
         )}
       </div>
 
       {page > 0 && (
         <div className="page-number">
-          {page}/{pageCount}
+          <span key={page} style={{ "--dir": dir } as CSSProperties}>{page}</span>/{pageCount}
         </div>
       )}
 
-      {opened && (
-        <button
-          type="button"
-          className="sound-btn"
-          onClick={handleToggleSound}
-          aria-label={soundState === "on" ? "Mute background music" : "Unmute background music"}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none" />
-            {soundState === "on" ? (
-              <path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.5a7.6 7.6 0 0 1 0 11" />
-            ) : (
-              <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
-            )}
-          </svg>
-          {soundState === "blocked" && <span>tap for music</span>}
-        </button>
-      )}
     </main>
   );
 }
