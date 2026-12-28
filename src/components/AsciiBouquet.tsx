@@ -39,6 +39,7 @@ export interface AsciiBouquetProps {
 
 export const GROW_END = 3.3;
 const SCN = 2;
+const CELL = 12; // about one character, in the units the flowers are drawn in; thinner lines get lost
 
 const LEVELS = [
   "    ",
@@ -52,8 +53,9 @@ const LEVELS = [
   "#8BMW",
   "@QNgR",
 ].map((s) => s.slice(0, 4));
+const STROKES = "-\\|/"; // for the edges of petals, an eighth of a turn apart
 const VAR = 4;
-const NGLYPH = LEVELS.length * VAR;
+const NGLYPH = (LEVELS.length + 1) * VAR;
 
 interface LeafDef {
   u: number;
@@ -105,6 +107,7 @@ function createWorldModel() {
       bloomStart: 1.4 + order * 0.03 + R() * 0.08,
       bloomDur: 1.35 + R() * 0.2,
       seed: 1000 + order * 97,
+      near: order < 4 ? 1.04 : 0.66, // the first four to open are the ones in front
     };
   });
 
@@ -203,9 +206,8 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       const tc = tmp.getContext("2d")!;
       const font = `700 ${big}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace`;
       tc.font = font;
-      const m = tc.measureText("@#MWQgjy|");
+      const m = tc.measureText("M");
       const asc = m.actualBoundingBoxAscent || big * 0.78;
-      const desc = m.actualBoundingBoxDescent || big * 0.22;
       const adv = tc.measureText("M").width || big * 0.6;
       atlas.width = cellW * NGLYPH;
       atlas.height = cellH;
@@ -213,7 +215,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       actx.fillRect(0, 0, atlas.width, atlas.height);
       actx.imageSmoothingEnabled = true;
       actx.imageSmoothingQuality = "high";
-      LEVELS.forEach((chars, li) => {
+      [...LEVELS, STROKES].forEach((chars, li) => {
         for (let v = 0; v < VAR; v++) {
           const c = chars[v];
           if (c === " ") continue;
@@ -225,13 +227,13 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
           actx.drawImage(
             tmp,
             (tmp.width - adv) / 2,
-            2,
+            2 - asc * 0.12,
             adv,
-            asc + desc,
-            (li * VAR + v) * cellW - cellW * 0.06,
-            cellH * 0.1,
-            cellW * 1.12,
-            cellH * 0.8
+            asc * 1.24, // capitals nearly fill the cell, or dark lines run between the rows
+            (li * VAR + v) * cellW,
+            0,
+            cellW,
+            cellH
           );
         }
       });
@@ -383,7 +385,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
         const litFront = 0.55 + 0.68 * Math.max(0, dot(nb, LIGHT));
         const litBack = (0.55 + 0.68 * Math.max(0, -dot(nb, LIGHT))) * 0.8;
         const lam = lerp(litBack, litFront, frontness) * tone;
-        const dark = clamp(1 - lam + Math.abs(vm) * 0.07, 0, 0.62);
+        const dark = clamp(1.02 - lam + Math.abs(vm) * 0.05, 0, 0.8);
         if (dark > 0.01) {
           g.fillStyle = `rgba(0,0,0,${dark})`;
           g.fill();
@@ -432,7 +434,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       g.lineWidth = Math.max(3, pt.hws[6] * 0.28);
       g.stroke();
       g.globalAlpha = 0.78 * ribA;
-      g.lineWidth = Math.max(1.8, pt.hws[6] * 0.11);
+      g.lineWidth = Math.max(0.7 * CELL, pt.hws[6] * 0.11);
       g.stroke();
 
       const markA = frontness * openDetail;
@@ -467,10 +469,10 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       }
       g.restore();
 
-      outline();
-      g.globalAlpha = 0.14;
-      g.strokeStyle = throat;
-      g.lineWidth = 2;
+      outline(); // where one petal lies over the next
+      g.globalAlpha = 0.8;
+      g.strokeStyle = mixHex(throat, "#000000", 0.7);
+      g.lineWidth = CELL;
       g.stroke();
       g.globalAlpha = 1;
     }
@@ -486,7 +488,8 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       pal: LilyPalette,
       seed: number,
       budShape = 0,
-      Aref: [number, number, number] = A
+      Aref: [number, number, number] = A,
+      near = 1 // 1 for the lilies in front, less for those behind them
     ) {
       if (L < 2) return;
       const [Ur, Vr] = frame3(Aref, spin);
@@ -508,7 +511,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
         pt.k = k;
         const Rr = add(mul(Ur, Math.cos(phi)), mul(Vr, Math.sin(phi)));
         pt.key = Rr[2] + (inner ? 0.12 : 0);
-        pt.tone = 0.84 + (((k * 71 + seed * 13) % 11) / 10) * 0.3;
+        pt.tone = near * (inner ? 1.12 : 0.9) * (0.95 + (((k * 71 + seed * 13) % 11) / 10) * 0.1); // three petals lie on top of three: a star on a star
         petals.push(pt);
       }
       petals.sort((a, b) => (a.key ?? 0) - (b.key ?? 0));
@@ -574,6 +577,18 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       return norm([Math.cos(a), Math.sin(a), 0.22]);
     }
 
+    /** The shadow a lily casts on what is behind it, away from the light: this is what sets one apart from the next. */
+    function shadeBehind(g: CanvasRenderingContext2D, x: number, y: number, L: number, open: number) {
+      const cx = x + 0.1 * L, cy = y + 0.14 * L, r = 1.08 * L;
+      const shade = g.createRadialGradient(cx, cy, 0.35 * r, cx, cy, r);
+      shade.addColorStop(0, `rgba(0,0,0,${0.78 * open})`);
+      shade.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = shade;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, TAU);
+      g.fill();
+    }
+
     function paintScene(t: number) {
       const g = sctx;
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -611,7 +626,8 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
         const A0 = norm(mix3(budAxis(f.st), f.axis, smooth((b - 0.1) / 0.8)));
         const dx = swayX(f.y, t) + flutter(f.seed, t);
         const A = norm([A0[0] + dx * 0.004, A0[1], A0[2]]);
-        drawLily3(g, f.x + dx, f.y, A, f.spin, L, o, f.p, f.seed, 0, f.axis);
+        shadeBehind(g, f.x + dx, f.y, L, o);
+        drawLily3(g, f.x + dx, f.y, A, f.spin, L, o, f.p, f.seed, 0, f.axis, f.near);
       }
     }
 
@@ -620,12 +636,14 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       if (!gl) return null;
       const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
       const fs = `
-        precision mediump float;
+        precision highp float;
         uniform sampler2D uScene, uGlyph;
         uniform vec2 uRes, uCell, uGrid;
         uniform float uLevels, uVar;
         float hash(vec2 c){ return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
         vec3 sat(vec3 c, float k){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return clamp(mix(vec3(l), c, k), 0.0, 1.0); }
+        vec3 at(vec2 cell){ return texture2D(uScene, (cell + 0.5) / uGrid).rgb; }
+        float light(vec2 cell){ return dot(at(cell), vec3(0.4, 0.4, 0.2)); }
         void main(){
           vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
           vec2 full = uCell * uGrid;
@@ -640,24 +658,31 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
           glow = sat(glow, 1.0) * 0.05;
 
           vec2 cell = floor(px / uCell);
-          vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+          vec3 c = at(cell);
           float m = max(c.r, max(c.g, c.b));
-          if (m < 0.06) { gl_FragColor = vec4(glow, max(glow.r, max(glow.g, glow.b))); return; }
+          if (m < 0.05) { gl_FragColor = vec4(glow, max(glow.r, max(glow.g, glow.b))); return; }
 
-          float v = pow(m, 0.6);
-          float lvl = 1.0 + clamp(floor(v * (uLevels - 1.0) + (hash(cell) - 0.5) * 1.1), 0.0, uLevels - 2.0);
-          float vi = floor(hash(cell + 17.31) * uVar);
-          float idx = lvl * uVar + vi;
+          // the lamp hangs outside the top left corner, like the one in the sky: what is farther from it goes dark
+          vec2 mid = (cell + 0.5) / uGrid;
+          float lamp = mix(1.45, 1.0, smoothstep(0.4, 1.2, 0.4 * mid.x + 0.85 * mid.y));
+          if (c.g > c.r) lamp *= 1.15; // stems and leaves are dark by themselves
+          float v = clamp(m * lamp, 0.0, 1.0);
+
+          // the brighter, the denser the character; along an edge it is a stroke that runs with it
+          vec2 slope = vec2(light(cell + vec2(1.0, 0.0)) - light(cell - vec2(1.0, 0.0)), light(cell + vec2(0.0, 1.0)) - light(cell - vec2(0.0, 1.0)));
+          float idx;
+          if (length(slope) > 0.26) idx = uLevels * uVar + mod(floor(atan(slope.x, -slope.y) / 0.7854 + 0.5), 4.0);
+          else idx = (1.0 + clamp(floor(pow(v, 0.8) * (uLevels - 1.0) + (hash(cell) - 0.5) * 0.7), 0.0, uLevels - 2.0)) * uVar + floor(hash(cell + 17.31) * uVar);
           vec2 lp = (px - cell * uCell) / uCell;
-          float g = texture2D(uGlyph, vec2((idx + lp.x) / (uLevels * uVar), lp.y)).r;
+          float g = min(1.0, 1.35 * texture2D(uGlyph, vec2((idx + lp.x) / ((uLevels + 1.0) * uVar), lp.y)).r);
 
-          float jit = 0.82 + 0.36 * hash(cell * 1.73 + 5.1);
-          // with no fill behind them the characters carry all the light: lift dark petals and thicken strokes
-          vec3 col = sat(c, 1.2) * min(1.0 / m, 2.2) * jit;
-          float k = min(g * 2.0, 1.0);
+          // deep and rich in the shade, pale only where the light falls straight on it
+          vec3 hue = c / m;
+          if (c.g > c.r) hue = mix(hue, vec3(0.62, 0.95, 0.5), 0.5); // leaf green, not neon
+          vec3 col = mix(hue * hue * mix(vec3(1.0), hue, 0.5), hue, smoothstep(0.15, 0.95, v)) * (0.42 + 0.72 * v);
           // only the character is painted, nothing behind it (premultiplied alpha)
-          float a = max(k, max(glow.r, max(glow.g, glow.b)));
-          gl_FragColor = vec4(min(col * 1.35 * k + glow, vec3(a)), a);
+          float a = max(g, max(glow.r, max(glow.g, glow.b)));
+          gl_FragColor = vec4(min(col * g + glow, vec3(a)), a);
         }`;
       function sh(type: number, src: string) {
         const s = gl!.createShader(type)!;
@@ -754,11 +779,11 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
                 d[i + 3] = 0;
                 continue;
               }
-              const v = Math.pow(m / 255, 0.6);
+              const v = Math.pow(m / 255, 0.8);
               const lvl = 1 + Math.floor(clamp(v * (n - 1), 0, n - 2));
               const idx = lvl * VAR + ((x * 7 + y * 13) % VAR);
               ctx.drawImage(wa, idx * cw, 0, cw, ch, x * cw, y * ch, cw, ch);
-              const f = Math.min(255 / m, 1.4);
+              const f = Math.min(255 / m, 1.25);
               d[i] *= f;
               d[i + 1] *= f;
               d[i + 2] *= f;
@@ -795,7 +820,7 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
 
     function watchSpeed(now: number) {
       if (lastNow) {
-        const dt = Math.min(200, now - lastNow);
+        const dt = Math.min(60, now - lastNow); // one hitch says nothing
         ema = ema * 0.9 + dt * 0.1;
         if (++frames > 45 && ema > 30 && qualityDrop < 2) {
           qualityDrop++;
@@ -816,10 +841,10 @@ export default function AsciiBouquet({ run }: AsciiBouquetProps) {
       rafId = 0;
       if (!inView) return;
       if (t0 === null && mostlyInView) t0 = now;
-      if (t0 !== null) watchSpeed(now);
       const t = reduce ? GROW_END + 1 : t0 === null ? 0 : (now - t0) / 1000;
       paintScene(t);
       out?.draw();
+      if (t > GROW_END) watchSpeed(now); // not sooner: the photos still load during the bloom
       if (!reduce) wake();
     }
 

@@ -6,7 +6,7 @@ import { clamp, smooth, stemPoint, swayX, buildPetal, computeGridLayout } from "
 
 test("GREETING contains exact personal copy for Steffi and Dodong", () => {
   assert.equal(GREETING.recipient, "Steffi");
-  assert.equal(GREETING.title, "Happy 1st Anniversary, Steffi");
+  assert.equal(GREETING.title, "Happy 1st Anniversary, Baby!");
   assert.match(GREETING.note, /At kahit madalas na tayong 'di magkasunduan, Ikaw pa rin ang uuwian/);
   assert.match(GREETING.note, /Love na love ikaw lagi ni dodong/);
   assert.equal(GREETING.signature, "— Dodong");
@@ -59,8 +59,9 @@ test("computeGridLayout clamps 0x0 dimensions and computes positive ASCII cell g
 
 test("App wires the sky, bouquet, song, note and photos", () => {
   const appSrc = fs.readFileSync("src/App.tsx", "utf8");
-  for (const re of [/<Particles/, /<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
-  assert.match(appSrc, /<ReelGallery images=\{REEL_IMAGES\}/);
+  assert.ok(appSrc.indexOf("<Stardust") > 0 && appSrc.indexOf("<Stardust") < appSrc.indexOf("<Particles"), "the river lies behind the sparkles");
+  for (const re of [/<Particles/,/<AsciiBouquet run=/, /"\/music\.mp3"/,/NOTE_PARTS/, /PHOTOS/]) assert.match(appSrc, re);
+  assert.match(appSrc, /<ReelGallery photos=\{PHOTOS\}/);
   // the reel must not swallow the vertical wheel, or she cannot get past it
   const reel = fs.readFileSync("src/components/ReelGallery.tsx", "utf8");
   assert.match(reel, /Math\.abs\(e\.deltaX\) <= Math\.abs\(e\.deltaY\)\) return;/);

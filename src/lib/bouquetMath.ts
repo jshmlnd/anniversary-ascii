@@ -169,7 +169,7 @@ export function buildPetal(
 }
 
 export function computeGridLayout(width: number, height: number, dpr: number, qualityDrop = 0) {
-  const safeDpr = clamp(dpr || 1, 1, 2);
+  const safeDpr = clamp(dpr || 1, 1, 3 - 0.5 * qualityDrop); // a slow phone draws less sharply, not with larger characters
   const W = Math.max(1, Math.round(Math.max(1, width) * safeDpr));
   const H = Math.max(1, Math.round(Math.max(1, height) * safeDpr));
   const RES = 0.16;
@@ -178,36 +178,10 @@ export function computeGridLayout(width: number, height: number, dpr: number, qu
   const ox = W / 2;
   const oy = H * RES + Hb / 2 + 545 * S + Math.max(0, (Hb - 1330 * S) / 2) * 0.6;
   const bottom = (H - oy) / S + 40;
-  const ch = Math.max(5, Math.round((1180 * S) / (260 / (1 + 0.38 * qualityDrop))));
-  const cw = Math.max(3, Math.round(ch * 0.78));
+  // about 5 CSS px high on a phone: small enough to draw a petal, large enough to read as a character on a sharp screen
+  const ch = Math.max(5, Math.round((1180 * S) / 96));
+  const cw = Math.max(3, Math.round(ch * 0.6));
   const cols = Math.max(1, Math.ceil(W / cw));
   const rows = Math.max(1, Math.ceil(H / ch));
   return { W, H, cw, ch, cols, rows, S, ox, oy, bottom };
 }
-export function computeReelStripPlan(
-  aspects: number[],
-  rowHeight: number,
-  targetSpan: number,
-  itemGap: number,
-  minAspect = 0.6,
-  maxAspect = 2.0
-): { items: Array<{ index: number; width: number }>; totalSpan: number } {
-  if (!aspects.length) return { items: [], totalSpan: 0 };
-  const safeHeight = Math.max(24, rowHeight);
-  const hi = Math.max(0.2, maxAspect);
-  const lo = clamp(minAspect, 0.2, hi);
-  const items: Array<{ index: number; width: number }> = [];
-  let totalSpan = 0;
-  let count = 0;
-  while ((totalSpan < targetSpan || items.length < 3) && count < 64) {
-    const index = count % aspects.length;
-    const rawAspect = aspects[index] || 1.4;
-    const width = Math.round(safeHeight * clamp(rawAspect, lo, hi));
-    items.push({ index, width });
-    totalSpan += width + itemGap;
-    count += 1;
-  }
-  return { items, totalSpan };
-}
-
-
